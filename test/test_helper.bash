@@ -178,6 +178,13 @@ remove_executable() {
   rm -f "${PYENV_ROOT}/versions/$1/bin/$2"
 }
 
+# Create an executable in PATH that shadows the system one, reading its contents from stdin
+create_path_executable() {
+  mkdir -p "${TMP}/bin"
+  cat > "${TMP}/bin/$1"
+  chmod +x "${TMP}/bin/$1"
+}
+
 setup_version() {
   create_executable "$1" "python"
   remove_executable "$1" "activate"

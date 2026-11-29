@@ -103,17 +103,8 @@ if sort --version-sort </dev/null >/dev/null 2>&1; then
     # which is undesired
     set -f
     IFS=$'\n'
-
-    version_dir_entries=($(
-        printf "%s\n" "${version_dir_entries[@]}" |
-        sort --version-sort
-    ))
-
-    venv_dir_entries=($(
-        printf "%s\n" "${venv_dir_entries[@]}" |
-        sort --version-sort
-    ))
-
+    version_dir_entries=($(sort --version-sort <<<"${version_dir_entries[*]}"))
+    venv_dir_entries=($(sort --version-sort <<<"${venv_dir_entries[*]}"))
     set +f
     IFS="$OLDIFS"
 fi

@@ -108,7 +108,7 @@ if ! pyenv-virtualenv-prefix "${venv}" 1>/dev/null 2>&1; then
   # fallback to virtualenv of current version
   [ -n "${current_versions}" ] || get_current_versions
   new_venv="${current_versions%/envs/*}/envs/${venv}"
-  if pyenv-virtualenv-prefix "${new_venv}" 1>/dev/null 2>&1; then
+  if [ -d "${PYENV_ROOT}/versions/${new_venv}" ] && pyenv-virtualenv-prefix "${new_venv}" 1>/dev/null 2>&1; then
     venv="${new_venv}"
     versions[0]="${new_venv}"
   else

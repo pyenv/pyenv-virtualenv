@@ -117,6 +117,46 @@ venv33
 OUT
 }
 
+@test "sort supports version sorting" {
+  create_m_venv "2.7.6" "venv27"
+  create_m_venv "3.3.3" "venv33"
+  # Output the entries in reverse so that the result differs from the glob order
+  create_path_executable sort <<SH
+#!$BASH
+[ "\$1" == "--version-sort" ] || exit 1
+sed -n '1!G;h;\$p'
+SH
+
+  run pyenv-virtualenvs --bare
+
+  assert_success
+  assert_output <<OUT
+3.3.3/envs/venv33
+2.7.6/envs/venv27
+venv33
+venv27
+OUT
+}
+
+@test "sort doesn't support version sorting" {
+  create_m_venv "3.10.13" "venv3.10"
+  create_m_venv "3.9.18" "venv3.9"
+  create_path_executable sort <<SH
+#!$BASH
+exit 1
+SH
+
+  run pyenv-virtualenvs --bare
+
+  assert_success
+  assert_output <<OUT
+3.10.13/envs/venv3.10
+3.9.18/envs/venv3.9
+venv3.10
+venv3.9
+OUT
+}
+
 @test "list bare virtual environments without aliases" {
   create_m_venv "2.7.6" "venv27"
   create_m_venv "3.3.3" "venv33"

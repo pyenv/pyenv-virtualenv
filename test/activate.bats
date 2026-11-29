@@ -466,7 +466,6 @@ EOS
 @test "should fail if the version is not a virtualenv" {
   stub pyenv-virtualenv-prefix "3.3.3 : false"
   stub pyenv-version-name " : echo 3.3.3"
-  stub pyenv-virtualenv-prefix "3.3.3/envs/3.3.3 : false"
 
   run pyenv-sh-activate "3.3.3"
 
@@ -483,7 +482,6 @@ EOS
 @test "should fail if the version is not a virtualenv (quiet)" {
   stub pyenv-virtualenv-prefix "3.3.3 : false"
   stub pyenv-version-name " : echo 3.3.3"
-  stub pyenv-virtualenv-prefix "3.3.3/envs/3.3.3 : false"
 
   run pyenv-sh-activate --quiet "3.3.3"
 
@@ -530,7 +528,6 @@ EOS
 
   stub pyenv-virtualenv-prefix "2.7.10 : false"
   stub pyenv-version-name " : echo 2.7.10"
-  stub pyenv-virtualenv-prefix "2.7.10/envs/2.7.10 : false"
 
   run pyenv-sh-activate "2.7.10" "venv27"
 

@@ -8,8 +8,8 @@
 #        for confirmation. If the virtualenv does not exist, do not
 #        display an error message.
 #
-# <virtualenv> can be specified by its full path, in order to be able
-# to pass things like "$VIRTUAL_ENV".
+# <virtualenv> can be specified by its full path (which should be under
+# $(pyenv root)/versions), in order to be able to pass things like "$VIRTUAL_ENV".
 #
 # See `pyenv virtualenvs` for a complete list of installed versions.
 #

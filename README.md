@@ -162,7 +162,7 @@ pyenv deactivate
 
 ### Delete existing virtualenv
 
-Detete a virtualenv like any other version:
+Delete a virtualenv like any other version:
 ```sh
 pyenv uninstall my-virtual-env
 ```
@@ -173,7 +173,7 @@ pyenv virtualenv-delete my-virtual-env
 ```
 This will delete virtualenv called `my-virtual-env`.
 
-It's also possible to pass a full path to the virtualenv.
+It's also possible to pass a full path to the virtualenv (which should be under $(pyenv root)/versions).
 This is a convenience side-feature mostly to be able to pass command line arguments like "$VIRTUAL_ENV":
 ```sh
 pyenv virtualenv-delete /home/johndoe/.pyenv/versions/my-virtual-env

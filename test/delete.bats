@@ -218,32 +218,70 @@ OUT
   [ -d "${PYENV_ROOT}/versions/2.7.11" ]
 }
 
-@test "not delete virtualenv with trailing slash" {
+@test "delete virtualenv with trailing slash" {
   mkdir -p "${PYENV_ROOT}/versions/venv27"
 
+  stub pyenv-virtualenv-prefix "venv27 : true"
+  stub pyenv-hooks "virtualenv-delete : true"
+  stub pyenv-rehash "true"
+
   run pyenv-virtualenv-delete -f "venv27/"
+
+  assert_success
+
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-hooks
+  unstub pyenv-rehash
+
+  [ ! -d "${PYENV_ROOT}/versions/venv27" ]
+}
+
+@test "delete virtualenv by full path with trailing slash" {
+  mkdir -p "${PYENV_ROOT}/versions/2.7.11/envs/venv27"
+  ln -fs "${PYENV_ROOT}/versions/2.7.11/envs/venv27" "${PYENV_ROOT}/versions/venv27"
+
+  stub pyenv-hooks "virtualenv-delete : true"
+  stub pyenv-rehash "true"
+
+  run pyenv-virtualenv-delete -f "${PYENV_ROOT}/versions/2.7.11/envs/venv27/"
+
+  assert_success
+
+  unstub pyenv-hooks
+  unstub pyenv-rehash
+
+  [ ! -d "${PYENV_ROOT}/versions/2.7.11/envs/venv27" ]
+  [ ! -L "${PYENV_ROOT}/versions/venv27" ]
+}
+
+@test "not delete envs directory with trailing slash" {
+  mkdir -p "${PYENV_ROOT}/versions/2.7.11/envs/venv27"
+
+  stub pyenv-virtualenv-prefix "envs : false"
+
+  run pyenv-virtualenv-delete -f "2.7.11/envs/"
+
+  assert_success
+
+  unstub pyenv-virtualenv-prefix
+
+  [ -d "${PYENV_ROOT}/versions/2.7.11/envs/venv27" ]
+}
+
+@test "not delete virtualenv with more than one trailing slash" {
+  mkdir -p "${PYENV_ROOT}/versions/venv27"
+
+  run pyenv-virtualenv-delete -f "venv27//"
 
   assert_failure
 
   [ -d "${PYENV_ROOT}/versions/venv27" ]
 }
 
-@test "not delete virtualenv by full path with trailing slash" {
-  mkdir -p "${PYENV_ROOT}/versions/2.7.11/envs/venv27"
-  ln -fs "${PYENV_ROOT}/versions/2.7.11/envs/venv27" "${PYENV_ROOT}/versions/venv27"
-
-  run pyenv-virtualenv-delete -f "${PYENV_ROOT}/versions/2.7.11/envs/venv27/"
-
-  assert_failure
-
-  [ -d "${PYENV_ROOT}/versions/2.7.11/envs/venv27" ]
-  [ -L "${PYENV_ROOT}/versions/venv27" ]
-}
-
-@test "not delete envs directory with trailing slash" {
+@test "not delete envs directory with more than one trailing slash" {
   mkdir -p "${PYENV_ROOT}/versions/2.7.11/envs/venv27"
 
-  run pyenv-virtualenv-delete -f "2.7.11/envs/"
+  run pyenv-virtualenv-delete -f "2.7.11/envs//"
 
   assert_failure
 

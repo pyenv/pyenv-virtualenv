@@ -241,6 +241,11 @@ $ pyenv deactivate
 discarding /home/yyuu/.pyenv/versions/miniconda3-3.9.1/envs/myenv/bin from PATH
 ```
 
+Activating a `conda` environment sets `CONDA_PREFIX` and runs the scripts
+that packages install into the environment's `etc/conda/activate.d` directory,
+and deactivating it runs the ones in `etc/conda/deactivate.d`
+(`*.sh` scripts in Bash and Zsh, `*.fish` scripts in Fish).
+
 If `conda` is available, `pyenv virtualenv` will use it to create environment by `conda create`.
 
 ```sh

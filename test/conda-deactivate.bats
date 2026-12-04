@@ -71,6 +71,7 @@ EOS
 
   assert_success
   assert_output <<EOS
+set -e CONDA_PREFIX;
 set -e PYENV_VIRTUAL_ENV;
 set -e VIRTUAL_ENV;
 set -e CONDA_DEFAULT_ENV;
@@ -129,6 +130,46 @@ fi;
 if declare -f deactivate 1>/dev/null 2>&1; then
   unset -f deactivate;
 fi;
+EOS
+
+  teardown_conda "anaconda-2.3.0" "foo"
+}
+
+@test "deactivate conda env (fish)" {
+  export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo"
+  export VIRTUAL_ENV="${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo"
+  export PYENV_ACTIVATE_SHELL=
+  export CONDA_DEFAULT_ENV="foo"
+
+  setup_conda "anaconda-2.3.0" "foo"
+
+  PYENV_SHELL="fish" run pyenv-sh-deactivate
+
+  assert_success
+  assert_output <<EOS
+source "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo/etc/conda/deactivate.d/deactivate.fish";
+set -e CONDA_PREFIX;
+set -e PYENV_VIRTUAL_ENV;
+set -e VIRTUAL_ENV;
+set -e CONDA_DEFAULT_ENV;
+if [ -n "\$_OLD_VIRTUAL_PATH" ];
+  set -gx PATH "\$_OLD_VIRTUAL_PATH";
+  set -e _OLD_VIRTUAL_PATH;
+end;
+if [ -n "\$_OLD_VIRTUAL_PYTHONHOME" ];
+  set -gx PYTHONHOME "\$_OLD_VIRTUAL_PYTHONHOME";
+  set -e _OLD_VIRTUAL_PYTHONHOME;
+end;
+# check if old prompt function exists
+if functions -q _pyenv_old_prompt
+  # remove old prompt function if exists.
+  functions -e fish_prompt
+  functions -c _pyenv_old_prompt fish_prompt
+  functions -e _pyenv_old_prompt
+end
+if functions -q deactivate;
+  functions -e deactivate;
+end;
 EOS
 
   teardown_conda "anaconda-2.3.0" "foo"

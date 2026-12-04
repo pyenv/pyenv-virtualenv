@@ -266,6 +266,62 @@ $ which python
 ```
 
 
+### Hooks
+
+`pyenv virtualenv`, `pyenv activate` and `pyenv deactivate` run
+[Pyenv hook scripts](https://github.com/pyenv/pyenv/wiki/Authoring-plugins#pyenv-hooks),
+e.g. from `$(pyenv root)/pyenv.d` or from a plugin's `etc/pyenv.d`.
+A hook script registers code to run at certain points with the functions below.
+The code is `eval`'d by the command and can read the listed variables.
+
+| Hook scripts | Functions | Variables |
+| --- | --- | --- |
+| `virtualenv/*.bash` | `before_virtualenv`, `after_virtualenv` | `VERSION_NAME`, `VIRTUALENV_NAME`, `VIRTUALENV_PATH`; `STATUS` in `after` hooks |
+| `activate/*.bash` | `before_activate`, `after_activate` | `venv`, `prefix`, `shell` |
+| `deactivate/*.bash` | `before_deactivate`, `after_deactivate` | `venv`, `prefix`, `shell` |
+
+The hooks of `pyenv virtualenv-delete` are described in [Delete existing virtualenv](#delete-existing-virtualenv).
+
+* `pyenv virtualenv` runs the `before` hooks right before creating the virtualenv and the `after` hooks after that,
+  with the exit status of the command that created it in `STATUS`.
+  `VERSION_NAME` is the version the virtualenv is created from,
+  `VIRTUALENV_NAME` is the full name of the virtualenv (e.g. `3.12.3/envs/myenv`, or `myenv` if it's created from `system`)
+  and `VIRTUALENV_PATH` is its location.
+* `pyenv activate` and `pyenv deactivate` run their hooks whenever a virtualenv is activated or deactivated,
+  by you or automatically.
+  `venv` is the name of the virtualenv, `prefix` is its location (the value of `VIRTUAL_ENV`)
+  and `shell` is the name of your shell (e.g. `bash`, `zsh` or `fish`).
+  Before activating a virtualenv, `pyenv activate` deactivates the one that may be active,
+  so the `deactivate` hooks run on activation, too, before the `before_activate` hooks
+  (with empty `venv` and `prefix` if no virtualenv was active).
+
+  These commands work by printing shell code that your shell then evaluates, and whatever their hooks print
+  to standard output is evaluated the same way. So to change your shell's environment, print commands
+  in the syntax of `$shell`, and print any messages to standard error.
+
+For example, these hook scripts set `PYTHONSTARTUP` to a `startup.py` file in the active virtualenv if it has one:
+
+`$(pyenv root)/pyenv.d/activate/pythonstartup.bash`:
+```bash
+after_activate 'if [ -f "$prefix/startup.py" ]; then
+  case "$shell" in
+  fish ) echo "set -gx PYTHONSTARTUP \"$prefix/startup.py\";" ;;
+  * ) echo "export PYTHONSTARTUP=\"$prefix/startup.py\";" ;;
+  esac
+fi'
+```
+
+`$(pyenv root)/pyenv.d/deactivate/pythonstartup.bash`:
+```bash
+after_deactivate 'if [ -f "$prefix/startup.py" ]; then
+  case "$shell" in
+  fish ) echo "set -e PYTHONSTARTUP;" ;;
+  * ) echo "unset PYTHONSTARTUP;" ;;
+  esac
+fi'
+```
+
+
 ### Special environment variables
 
 You can set certain environment variables to control pyenv-virtualenv.

@@ -112,6 +112,7 @@ function fish_prompt
     echo -n '(anaconda-2.3.0) '                    # add virtualenv to prompt
     string join -- \n \$prompt              # handle multiline prompts
 end
+set -gx CONDA_PREFIX "${TMP}/pyenv/versions/anaconda-2.3.0";
 EOS
 
   unstub pyenv-version-name
@@ -173,6 +174,46 @@ export _OLD_VIRTUAL_PS1="\${PS1:-}";
 export PS1="(anaconda-2.3.0/envs/foo) \${PS1:-}";
 export CONDA_PREFIX="${TMP}/pyenv/versions/anaconda-2.3.0/envs/foo";
 . "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo/etc/conda/activate.d/activate.sh";
+EOS
+
+  unstub pyenv-version-name
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-prefix
+  unstub pyenv-sh-deactivate
+  teardown_conda "anaconda-2.3.0" "foo"
+}
+
+@test "activate conda env from current version (fish)" {
+  export PYENV_VIRTUALENV_INIT=1
+
+  setup_conda "anaconda-2.3.0" "foo"
+  stub pyenv-version-name "echo anaconda-2.3.0/envs/foo"
+  stub pyenv-virtualenv-prefix "anaconda-2.3.0/envs/foo : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo\""
+  stub pyenv-prefix "anaconda-2.3.0/envs/foo : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo\""
+  stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
+
+  PYENV_SHELL="fish" PYENV_VERSION="anaconda-2.3.0/envs/foo" run pyenv-sh-activate
+
+  assert_success
+  assert_output <<EOS
+deactivated
+set -gx PYENV_VIRTUAL_ENV "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo";
+set -gx VIRTUAL_ENV "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo";
+set -gx CONDA_DEFAULT_ENV "foo";
+functions -e _pyenv_old_prompt              # remove old prompt function if exists. 
+                                            # since everything is in memory, it's safe to
+                                            # remove it.
+functions -c fish_prompt _pyenv_old_prompt  # backup old prompt function
+
+# from python-venv
+function fish_prompt
+    set -l prompt (_pyenv_old_prompt)       # call old prompt function first since it might 
+                                            # read exit status
+    echo -n '(anaconda-2.3.0/envs/foo) '                    # add virtualenv to prompt
+    string join -- \n \$prompt              # handle multiline prompts
+end
+set -gx CONDA_PREFIX "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo";
+source "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo/etc/conda/activate.d/activate.fish";
 EOS
 
   unstub pyenv-version-name

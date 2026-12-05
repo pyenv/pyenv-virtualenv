@@ -180,12 +180,6 @@ pyenv virtualenv-delete /home/johndoe/.pyenv/versions/my-virtual-env
 ```
 
 
-Plugins can hook into this command by registering `before_virtualenv_delete` and
-`after_virtualenv_delete` code in a `virtualenv-delete` Pyenv hook script.
-The hooks can read the `VIRTUALENV_NAME` and `VIRTUALENV_PATH` variables;
-the `before` hooks run before the virtualenv is removed and the `after` hooks run once it is gone.
-
-
 ### Reset existing virtualenv
 
 To get rid of all packages installed into a virtualenv and start over from scratch, run:
@@ -280,11 +274,11 @@ for the command:
 * `pyenv virtualenv`: `before_virtualenv` and `after_virtualenv`
 * `pyenv activate`: `before_activate` and `after_activate`
 * `pyenv deactivate`: `before_deactivate` and `after_deactivate`
-* `pyenv virtualenv-delete`: see [Delete existing virtualenv](#delete-existing-virtualenv)
+* `pyenv virtualenv-delete`: `before_virtualenv_delete` and `after_virtualenv_delete`
 
-See [`bin/pyenv-virtualenv`](bin/pyenv-virtualenv), [`bin/pyenv-sh-activate`](bin/pyenv-sh-activate)
-and [`bin/pyenv-sh-deactivate`](bin/pyenv-sh-deactivate) for where exactly the hooks run
-and what variables they can read.
+See [`bin/pyenv-virtualenv`](bin/pyenv-virtualenv), [`bin/pyenv-sh-activate`](bin/pyenv-sh-activate),
+[`bin/pyenv-sh-deactivate`](bin/pyenv-sh-deactivate) and [`bin/pyenv-virtualenv-delete`](bin/pyenv-virtualenv-delete)
+for where exactly the hooks run and what variables they can read.
 
 
 ### Special environment variables

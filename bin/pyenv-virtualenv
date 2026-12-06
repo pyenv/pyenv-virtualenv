@@ -608,9 +608,10 @@ mkdir -p "${PYENV_VIRTUALENV_CACHE_PATH}"
 cd "${PYENV_VIRTUALENV_CACHE_PATH}"
 if [ -n "${USE_CONDA}" ]; then
   if [ -z "$VIRTUALENV_PYTHON" ]; then
+    CONDA_PYTHON_SPEC="$(pyenv-exec conda list python --full-name --export)" || exit "$?"
     #process substitution doesn't seem to work unless it's directly inserted to the command line
     #if we add it to VIRTUALENV_OPTIONS instead, "broken pipe" happens
-    pyenv-exec conda create $QUIET $VERBOSE --name "${VIRTUALENV_PATH##*/}" --yes "${VIRTUALENV_OPTIONS[@]}" --file <(pyenv-exec conda list python --full-name --export) || STATUS="$?"
+    pyenv-exec conda create $QUIET $VERBOSE --name "${VIRTUALENV_PATH##*/}" --yes "${VIRTUALENV_OPTIONS[@]}" --file <(printf '%s\n' "$CONDA_PYTHON_SPEC") || STATUS="$?"
   else
     pyenv-exec conda create $QUIET $VERBOSE --name "${VIRTUALENV_PATH##*/}" --yes "${VIRTUALENV_OPTIONS[@]}" || STATUS="$?"
   fi

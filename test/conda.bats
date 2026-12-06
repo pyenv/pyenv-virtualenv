@@ -44,6 +44,31 @@ OUT
   teardown_m_venv "miniconda3-3.16.0"
 }
 
+@test "stop when conda cannot list Python" {
+  setup_conda miniconda3-3.16.0
+  create_path_executable pyenv-prefix <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$PYENV_ROOT/versions/$PYENV_VERSION"
+SH
+  create_path_executable pyenv-virtualenv-prefix < "$TMP/bin/pyenv-prefix"
+  create_path_executable pyenv-hooks <<'SH'
+#!/usr/bin/env bash
+exit 0
+SH
+  create_path_executable pyenv-exec <<'SH'
+#!/usr/bin/env bash
+if [ "$1 $2" = 'conda list' ]; then
+  exit 27
+fi
+printf 'unexpected command: %s\n' "$*"
+exit 28
+SH
+
+  run pyenv-virtualenv miniconda3-3.16.0 venv
+  [ "$status" -eq 27 ]
+  [ -z "$output" ]
+}
+
 @test "create virtualenv by conda create with -p" {
   export PYENV_VERSION="miniconda3-3.16.0"
   setup_conda "${PYENV_VERSION}"

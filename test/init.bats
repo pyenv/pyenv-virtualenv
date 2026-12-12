@@ -247,3 +247,51 @@ export PATH="${TMP}/pyenv/plugins/pyenv-virtualenv/shims:\${PATH}";
 export PYENV_VIRTUALENV_INIT=1;
 EOS
 }
+
+@test "doesn't launch pyenv to look for version-name hooks when run by pyenv" {
+  create_path_executable pyenv <<!
+#!/bin/sh
+echo "\$@" >> "${TMP}/pyenv.log"
+!
+  mkdir -p "${TMP}/hooks/rehash"
+  touch "${TMP}/hooks/rehash/foo.bash"
+  PYENV_DIR="${TMP}" PYENV_HOOK_PATH="${TMP}/nonexistent:${TMP}/hooks" run pyenv-virtualenv-init - bash
+  assert_success
+  assert_output_contains '_PYENV_VH_MTIMES='
+  assert [ ! -e "${TMP}/pyenv.log" ]
+}
+
+@test "doesn't cache the active version if there are version-name hooks" {
+  mkdir -p "${TMP}/hooks" "${TMP}/more hooks/version-name"
+  touch "${TMP}/more hooks/version-name/foo.bash"
+  for shell in bash zsh fish; do
+    PYENV_DIR="${TMP}" PYENV_HOOK_PATH="${TMP}/hooks:${TMP}/more hooks" run pyenv-virtualenv-init - "$shell"
+    assert_success
+    assert_output_contains '_pyenv_virtualenv_hook'
+    assert_output_contains_not '_PYENV_VH_'
+  done
+}
+
+@test "asks pyenv for version-name hooks when not run by pyenv" {
+  stub pyenv "hooks version-name : echo '${TMP}/hooks/version-name/foo.bash'"
+  unset PYENV_DIR
+  PYENV_HOOK_PATH="${TMP}/incomplete" run pyenv-virtualenv-init - bash
+  assert_success
+  assert_output_contains '_pyenv_virtualenv_hook'
+  assert_output_contains_not '_PYENV_VH_'
+  unstub pyenv
+}
+
+@test "finds the installation prefix through symlinks" {
+  mkdir -p "${TMP}/cellar/bin" "${TMP}/opt/bin" "${TMP}/links"
+  cp "${BATS_TEST_DIRNAME}/../bin/pyenv-virtualenv-init" "${TMP}/cellar/bin"
+  ln -s ../../cellar/bin/pyenv-virtualenv-init "${TMP}/opt/bin/pyenv-virtualenv-init"
+  ln -s "${TMP}/opt/bin/pyenv-virtualenv-init" "${TMP}/links/pyenv-virtualenv-init"
+  unset PYENV_VIRTUALENV_ROOT
+  run "${TMP}/links/pyenv-virtualenv-init" - some_other_sh
+  assert_success
+  assert_output <<EOS
+export PATH="${TMP}/cellar/shims:\${PATH}";
+export PYENV_VIRTUALENV_INIT=1;
+EOS
+}

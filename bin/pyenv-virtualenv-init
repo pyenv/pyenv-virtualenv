@@ -21,8 +21,30 @@ fi
 # resolution in ways the mtime cache cannot track. If present, the hook
 # falls back to upstream behavior (no caching). Restart shell after
 # installing or removing pyenv plugins.
+has_version_hooks() {
+  # `pyenv` sets PYENV_DIR and completes PYENV_HOOK_PATH for its subcommands.
+  # If we are not run by it, PYENV_HOOK_PATH may be missing or incomplete, so let it find the hooks.
+  if [ -z "${PYENV_DIR-}" ] || [ -z "${PYENV_HOOK_PATH-}" ]; then
+    [ -n "$(pyenv hooks version-name 2>/dev/null)" ]
+    return
+  fi
+
+  # We only need to know if there are any, so look for them right here
+  # rather than launch `pyenv` and `pyenv-hooks` on every shell startup
+  local hook_paths path script
+  IFS=: read -r -a hook_paths <<< "$PYENV_HOOK_PATH"
+  for path in "${hook_paths[@]}"; do
+    for script in "$path/version-name"/*.bash; do
+      if [ -e "$script" ]; then
+        return 0
+      fi
+    done
+  done
+  return 1
+}
+
 _has_version_hooks=""
-if [ -n "$(pyenv hooks version-name 2>/dev/null)" ]; then
+if has_version_hooks; then
   _has_version_hooks=1
 fi
 
@@ -30,21 +52,26 @@ resolve_link() {
   $(type -p greadlink readlink | head -1) "$1"
 }
 
+# Must be called in a subshell because it changes the current directory
 abs_dirname() {
-  local cwd="$(pwd)"
   local path="$1"
+  local name
 
   while [ -n "$path" ]; do
     cd "${path%/*}"
-    local name="${path##*/}"
-    path="$(resolve_link "$name" || true)"
+    name="${path##*/}"
+    path=""
+    # Don't launch external processes if there is no link to resolve
+    if [ -L "$name" ]; then
+      path="$(resolve_link "$name" || true)"
+    fi
   done
 
-  pwd
-  cd "$cwd"
+  echo "$PWD"
 }
 
-PYENV_VIRTUALENV_INSTALL_PREFIX="$(dirname "$(abs_dirname "$0")")"
+PYENV_VIRTUALENV_INSTALL_PREFIX="$(abs_dirname "$0")"
+PYENV_VIRTUALENV_INSTALL_PREFIX="${PYENV_VIRTUALENV_INSTALL_PREFIX%/*}"
 
 print=""
 for args in "$@"

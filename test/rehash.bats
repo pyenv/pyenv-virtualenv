@@ -27,9 +27,10 @@ run_rehash_hook() {
 @test "rehash keeps unlinked environments and distinguishes same-named environments" {
   mkdir -p "$versions/3.11/envs/project/bin" "$versions/3.12/envs/project/bin" "$versions/3.12/envs/other/bin"
   touch "$versions/3.11/envs/project/bin/linked" "$versions/3.12/envs/project/bin/unlinked"
+  touch "$versions/3.12/envs/project/bin/project-only"
   touch "$versions/3.12/envs/other/bin/extra" "$versions/3.12/envs/other/bin/unlinked"
   ln -s "$versions/3.11/envs/project" "$versions/project"
 
   run run_rehash_hook
-  assert_success "make_shims: extra unlinked"
+  assert_success "make_shims: extra project-only unlinked"
 }

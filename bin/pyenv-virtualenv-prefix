@@ -17,7 +17,7 @@ if [ -L "${BASH_SOURCE[0]}" ]; then
     }
     script_path=$(resolve_link "${BASH_SOURCE[0]}")
 else
-    script_path=${BASH_SOURCE[0]}
+    script_path="${BASH_SOURCE[0]}"
 fi
 
 . "${script_path%/*}/../libexec/pyenv-virtualenv-realpath"

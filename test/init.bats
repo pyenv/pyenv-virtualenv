@@ -54,7 +54,7 @@ echo "\${paths[*]}"')";
 export PATH="${TMP}/pyenv/plugins/pyenv-virtualenv/shims:\${PATH}";
 export PYENV_VIRTUALENV_INIT=1;
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)"
+    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
   }
 _pyenv_virtualenv_hook() {
   local ret=\$?
@@ -82,14 +82,10 @@ _pyenv_virtualenv_hook() {
   local _pvh_d="\${PWD}" _pvh_found_local=0
   _PYENV_VH_PATHS=()
   while :; do
-    if [ -f "\${_pvh_d}/.python-version" ] || [ -L "\${_pvh_d}/.python-version" ]; then
-      _PYENV_VH_PATHS+=("\${_pvh_d}/.python-version")
-      if [ -f "\${_pvh_d}/.python-version" ]; then
-        _pvh_found_local=1
-        break
-      fi
-    else
-      _PYENV_VH_PATHS+=("\${_pvh_d}")
+    _PYENV_VH_PATHS+=("\${_pvh_d}/.python-version")
+    if [ -f "\${_pvh_d}/.python-version" ]; then
+      _pvh_found_local=1
+      break
     fi
     [ "\${_pvh_d}" = "/" ] && break
     _pvh_d="\${_pvh_d%/*}"
@@ -126,7 +122,7 @@ function _pyenv_virtualenv_hook --on-event fish_prompt;
     end
     if test "\$PWD" = "\$_PYENV_VH_PWD"
       set -l mtimes (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
-      if test (string join " " \$mtimes) = (string join " " \$_PYENV_VH_MTIMES)
+      if test "\$mtimes" = "\$_PYENV_VH_MTIMES"
         return \$ret
       end
     end
@@ -143,14 +139,10 @@ function _pyenv_virtualenv_hook --on-event fish_prompt;
   set -l _pvh_found_local 0
   set -g _PYENV_VH_PATHS
   while true
-    if test -f "\$d/.python-version"; or test -L "\$d/.python-version"
-      set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d/.python-version"
-      if test -f "\$d/.python-version"
-        set _pvh_found_local 1
-        break
-      end
-    else
-      set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d"
+    set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d/.python-version"
+    if test -f "\$d/.python-version"
+      set _pvh_found_local 1
+      break
     end
     test "\$d" = "/"; and break
     set d (string replace -r '/[^/]*\$' '' -- "\$d")
@@ -177,12 +169,12 @@ export PYENV_VIRTUALENV_INIT=1;
 if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   _pyenv_vh_mtimes() {
     local -a _m
-    builtin zstat -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null
+    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null || true
     _mtimes="\${(j: :)_m}"
   }
 else
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)"
+    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
   }
 fi
 _pyenv_virtualenv_hook() {
@@ -211,14 +203,10 @@ _pyenv_virtualenv_hook() {
   local _pvh_d="\${PWD}" _pvh_found_local=0
   _PYENV_VH_PATHS=()
   while :; do
-    if [ -f "\${_pvh_d}/.python-version" ] || [ -L "\${_pvh_d}/.python-version" ]; then
-      _PYENV_VH_PATHS+=("\${_pvh_d}/.python-version")
-      if [ -f "\${_pvh_d}/.python-version" ]; then
-        _pvh_found_local=1
-        break
-      fi
-    else
-      _PYENV_VH_PATHS+=("\${_pvh_d}")
+    _PYENV_VH_PATHS+=("\${_pvh_d}/.python-version")
+    if [ -f "\${_pvh_d}/.python-version" ]; then
+      _pvh_found_local=1
+      break
     fi
     [ "\${_pvh_d}" = "/" ] && break
     _pvh_d="\${_pvh_d%/*}"
@@ -246,4 +234,43 @@ EOS
 export PATH="${TMP}/pyenv/plugins/pyenv-virtualenv/shims:\${PATH}";
 export PYENV_VIRTUALENV_INIT=1;
 EOS
+}
+
+@test "prompt hook only reruns activate when a version file changes" {
+  create_path_executable pyenv <<SH
+#!/bin/sh
+[ "\$1" != "sh-activate" ] || echo "activate"
+SH
+  mkdir -p "${TMP}/project/src"
+  # Creating files in them gives a different mtime even within the same second
+  touch -t 200001010000 "${TMP}/project" "${TMP}/project/src"
+  cat > "${TMP}/hook.bash" <<"SH"
+eval "$(pyenv-virtualenv-init - bash)"
+activate() { echo "$step"; }
+prompt() { step="$1"; _pyenv_virtualenv_hook; }
+cd "${TMP}/project/src"
+prompt "first prompt"
+prompt "unchanged"
+touch file ../file
+prompt "unrelated files"
+touch ../.python-version
+prompt "version file created in parent"
+mv ../.python-version .
+prompt "version file moved"
+touch -t 200001010000 .python-version
+prompt "version file changed"
+rm .python-version
+prompt "version file deleted"
+SH
+
+  PYENV_ROOT="${TMP}/root" PYENV_VERSION= run bash -e "${TMP}/hook.bash"
+
+  assert_success
+  assert_output <<OUT
+first prompt
+version file created in parent
+version file moved
+version file changed
+version file deleted
+OUT
 }

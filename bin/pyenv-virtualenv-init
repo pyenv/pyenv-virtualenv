@@ -131,8 +131,8 @@ EOS
   ;;
 esac
 
-# The hook watches version files, including nonexistent ones, rather than their directories
-# because a directory's mtime changes whenever any file is created or deleted there.
+# The hook finds the active version file by itself because that takes no subprocesses.
+# `versions' is watched because installing or deleting a virtualenv can change the outcome.
 # `stat' fails for nonexistent files, this must not exit a shell with `set -e'.
 case "$shell" in
 fish )
@@ -143,17 +143,22 @@ EOS
 
   if [ -z "$_has_version_hooks" ]; then
     cat <<EOS
+  set -l mtimes
+  if test -z "\$PYENV_VERSION"
+    set -l root "\$PYENV_ROOT"
+    test -n "\$root"; or set root "\$HOME/.pyenv"
+    set -l d (string replace -r '/\$' '' -- "\$PWD")
+    while test -n "\$d"; and not test -f "\$d/.python-version"
+      set d (string replace -r '/[^/]*\$' '' -- "\$d")
+    end
+    set -l version_file "\$d/.python-version"
+    test -f "\$version_file"; or set version_file "\$root/version"
+    set mtimes (stat ${_stat_fmt} "\$version_file" "\$root/versions" 2>/dev/null)
+  end
   if test "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
-    -a "\$VIRTUAL_ENV" = "\$_PYENV_VH_VENV"
-    if test -n "\$PYENV_VERSION"
-      return \$ret
-    end
-    if test "\$PWD" = "\$_PYENV_VH_PWD"
-      set -l mtimes (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
-      if test "\$mtimes" = "\$_PYENV_VH_MTIMES"
-        return \$ret
-      end
-    end
+    -a "\$VIRTUAL_ENV" = "\$_PYENV_VH_VENV" \\
+    -a "\$mtimes" = "\$_PYENV_VH_MTIMES"
+    return \$ret
   end
 EOS
   fi
@@ -168,28 +173,9 @@ EOS
 
   if [ -z "$_has_version_hooks" ]; then
     cat <<EOS
-  set -g _PYENV_VH_PWD "\$PWD"
   set -g _PYENV_VH_VERSION "\$PYENV_VERSION"
   set -g _PYENV_VH_VENV "\$VIRTUAL_ENV"
-  set -l d "\$PWD"
-  set -l _pvh_found_local 0
-  set -g _PYENV_VH_PATHS
-  while true
-    set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d/.python-version"
-    if test -f "\$d/.python-version"
-      set _pvh_found_local 1
-      break
-    end
-    test "\$d" = "/"; and break
-    set d (string replace -r '/[^/]*\$' '' -- "\$d")
-    test -z "\$d"; and set d "/"
-  end
-  if test "\$_pvh_found_local" = "0"
-    set -l _pvh_root "\$PYENV_ROOT"
-    test -n "\$_pvh_root"; or set _pvh_root "\$HOME/.pyenv"
-    set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$_pvh_root/version"
-  end
-  set -g _PYENV_VH_MTIMES (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
+  set -g _PYENV_VH_MTIMES \$mtimes
 EOS
   fi
 
@@ -203,14 +189,13 @@ bash|zsh )
   if [ -z "$_has_version_hooks" ]; then
     if [[ $shell == "zsh" ]]; then
     # Pass output via a variable to avoid using command substitution
-    # which would fork a subshell (a test showed ~2ms overhead (~4ms on cache update),
+    # which would fork a subshell (a test showed ~2ms overhead,
     # and this code runs on every shell prompt).
-    # No need to pass variable name because it's the same in all calls
       cat <<EOS
 if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   _pyenv_vh_mtimes() {
     local -a _m
-    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null || true
+    builtin zstat -n -A _m +mtime -- \${^@}(N) 2>/dev/null || true
     _mtimes="\${(j: :)_m}"
   }
 else
@@ -218,7 +203,7 @@ EOS
     fi
   cat <<EOS
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    _mtimes="\$(command stat ${_stat_fmt} "\$@" 2>/dev/null)" || true
   }
 EOS
     if [[ $shell == "zsh" ]]; then
@@ -231,21 +216,23 @@ EOS
   cat <<'EOS'
 _pyenv_virtualenv_hook() {
   local ret=$?
-  local _mtimes
 EOS
   if [ -z "$_has_version_hooks" ]; then
     cat <<'EOS'
+  local _mtimes=""
+  if [ -z "${PYENV_VERSION-}" ]; then
+    local _pvh_root="${PYENV_ROOT:-${HOME}/.pyenv}" _pvh_d="${PWD%/}"
+    while [ -n "${_pvh_d}" ] && [ ! -f "${_pvh_d}/.python-version" ]; do
+      _pvh_d="${_pvh_d%/*}"
+    done
+    local _pvh_file="${_pvh_d}/.python-version"
+    [ -f "${_pvh_file}" ] || _pvh_file="${_pvh_root}/version"
+    _pyenv_vh_mtimes "${_pvh_file}" "${_pvh_root}/versions"
+  fi
   if [ "${PYENV_VERSION-}" = "${_PYENV_VH_VERSION-}" ] \
-    && [ "${VIRTUAL_ENV-}" = "${_PYENV_VH_VENV-}" ]; then
-    if [ -n "${PYENV_VERSION-}" ]; then
-      return $ret
-    fi
-    if [ "${PWD}" = "${_PYENV_VH_PWD-}" ]; then
-      _pyenv_vh_mtimes
-      if [ "${_mtimes}" = "${_PYENV_VH_MTIMES-}" ]; then
-        return $ret
-      fi
-    fi
+    && [ "${VIRTUAL_ENV-}" = "${_PYENV_VH_VENV-}" ] \
+    && [ "${_mtimes}" = "${_PYENV_VH_MTIMES-}" ]; then
+    return $ret
   fi
 EOS
   fi
@@ -260,25 +247,8 @@ EOS
 
   if [ -z "$_has_version_hooks" ]; then
     cat <<'EOS'
-  _PYENV_VH_PWD="${PWD}"
   _PYENV_VH_VERSION="${PYENV_VERSION-}"
   _PYENV_VH_VENV="${VIRTUAL_ENV-}"
-  local _pvh_d="${PWD}" _pvh_found_local=0
-  _PYENV_VH_PATHS=()
-  while :; do
-    _PYENV_VH_PATHS+=("${_pvh_d}/.python-version")
-    if [ -f "${_pvh_d}/.python-version" ]; then
-      _pvh_found_local=1
-      break
-    fi
-    [ "${_pvh_d}" = "/" ] && break
-    _pvh_d="${_pvh_d%/*}"
-    [ -z "${_pvh_d}" ] && _pvh_d="/"
-  done
-  if [ "${_pvh_found_local}" = "0" ]; then
-    _PYENV_VH_PATHS+=("${PYENV_ROOT:-${HOME}/.pyenv}/version")
-  fi
-  _pyenv_vh_mtimes
   _PYENV_VH_MTIMES="${_mtimes}"
 EOS
   fi

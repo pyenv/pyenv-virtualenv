@@ -54,47 +54,32 @@ echo "\${paths[*]}"')";
 export PATH="${TMP}/pyenv/plugins/pyenv-virtualenv/shims:\${PATH}";
 export PYENV_VIRTUALENV_INIT=1;
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    _mtimes="\$(command stat ${_stat_fmt} "\$@" 2>/dev/null)" || true
   }
 _pyenv_virtualenv_hook() {
   local ret=\$?
-  local _mtimes
+  local _mtimes=""
+  if [ -z "\${PYENV_VERSION-}" ]; then
+    local _pvh_root="\${PYENV_ROOT:-\${HOME}/.pyenv}" _pvh_d="\${PWD%/}"
+    while [ -n "\${_pvh_d}" ] && [ ! -f "\${_pvh_d}/.python-version" ]; do
+      _pvh_d="\${_pvh_d%/*}"
+    done
+    local _pvh_file="\${_pvh_d}/.python-version"
+    [ -f "\${_pvh_file}" ] || _pvh_file="\${_pvh_root}/version"
+    _pyenv_vh_mtimes "\${_pvh_file}" "\${_pvh_root}/versions"
+  fi
   if [ "\${PYENV_VERSION-}" = "\${_PYENV_VH_VERSION-}" ] \\
-    && [ "\${VIRTUAL_ENV-}" = "\${_PYENV_VH_VENV-}" ]; then
-    if [ -n "\${PYENV_VERSION-}" ]; then
-      return \$ret
-    fi
-    if [ "\${PWD}" = "\${_PYENV_VH_PWD-}" ]; then
-      _pyenv_vh_mtimes
-      if [ "\${_mtimes}" = "\${_PYENV_VH_MTIMES-}" ]; then
-        return \$ret
-      fi
-    fi
+    && [ "\${VIRTUAL_ENV-}" = "\${_PYENV_VH_VENV-}" ] \\
+    && [ "\${_mtimes}" = "\${_PYENV_VH_MTIMES-}" ]; then
+    return \$ret
   fi
   if [ -n "\${VIRTUAL_ENV-}" ]; then
     eval "\$(pyenv sh-activate --quiet || pyenv sh-deactivate --quiet || true)" || true
   else
     eval "\$(pyenv sh-activate --quiet || true)" || true
   fi
-  _PYENV_VH_PWD="\${PWD}"
   _PYENV_VH_VERSION="\${PYENV_VERSION-}"
   _PYENV_VH_VENV="\${VIRTUAL_ENV-}"
-  local _pvh_d="\${PWD}" _pvh_found_local=0
-  _PYENV_VH_PATHS=()
-  while :; do
-    _PYENV_VH_PATHS+=("\${_pvh_d}/.python-version")
-    if [ -f "\${_pvh_d}/.python-version" ]; then
-      _pvh_found_local=1
-      break
-    fi
-    [ "\${_pvh_d}" = "/" ] && break
-    _pvh_d="\${_pvh_d%/*}"
-    [ -z "\${_pvh_d}" ] && _pvh_d="/"
-  done
-  if [ "\${_pvh_found_local}" = "0" ]; then
-    _PYENV_VH_PATHS+=("\${PYENV_ROOT:-\${HOME}/.pyenv}/version")
-  fi
-  _pyenv_vh_mtimes
   _PYENV_VH_MTIMES="\${_mtimes}"
   return \$ret
 };
@@ -115,45 +100,31 @@ set -gx PATH '${TMP}/pyenv/plugins/pyenv-virtualenv/shims' \$PATH;
 set -gx PYENV_VIRTUALENV_INIT 1;
 function _pyenv_virtualenv_hook --on-event fish_prompt;
   set -l ret \$status
+  set -l mtimes
+  if test -z "\$PYENV_VERSION"
+    set -l root "\$PYENV_ROOT"
+    test -n "\$root"; or set root "\$HOME/.pyenv"
+    set -l d (string replace -r '/\$' '' -- "\$PWD")
+    while test -n "\$d"; and not test -f "\$d/.python-version"
+      set d (string replace -r '/[^/]*\$' '' -- "\$d")
+    end
+    set -l version_file "\$d/.python-version"
+    test -f "\$version_file"; or set version_file "\$root/version"
+    set mtimes (stat ${_stat_fmt} "\$version_file" "\$root/versions" 2>/dev/null)
+  end
   if test "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
-    -a "\$VIRTUAL_ENV" = "\$_PYENV_VH_VENV"
-    if test -n "\$PYENV_VERSION"
-      return \$ret
-    end
-    if test "\$PWD" = "\$_PYENV_VH_PWD"
-      set -l mtimes (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
-      if test "\$mtimes" = "\$_PYENV_VH_MTIMES"
-        return \$ret
-      end
-    end
+    -a "\$VIRTUAL_ENV" = "\$_PYENV_VH_VENV" \\
+    -a "\$mtimes" = "\$_PYENV_VH_MTIMES"
+    return \$ret
   end
   if [ -n "\$VIRTUAL_ENV" ]
     pyenv activate --quiet; or pyenv deactivate --quiet; or true
   else
     pyenv activate --quiet; or true
   end
-  set -g _PYENV_VH_PWD "\$PWD"
   set -g _PYENV_VH_VERSION "\$PYENV_VERSION"
   set -g _PYENV_VH_VENV "\$VIRTUAL_ENV"
-  set -l d "\$PWD"
-  set -l _pvh_found_local 0
-  set -g _PYENV_VH_PATHS
-  while true
-    set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d/.python-version"
-    if test -f "\$d/.python-version"
-      set _pvh_found_local 1
-      break
-    end
-    test "\$d" = "/"; and break
-    set d (string replace -r '/[^/]*\$' '' -- "\$d")
-    test -z "\$d"; and set d "/"
-  end
-  if test "\$_pvh_found_local" = "0"
-    set -l _pvh_root "\$PYENV_ROOT"
-    test -n "\$_pvh_root"; or set _pvh_root "\$HOME/.pyenv"
-    set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$_pvh_root/version"
-  end
-  set -g _PYENV_VH_MTIMES (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
+  set -g _PYENV_VH_MTIMES \$mtimes
   return \$ret
 end
 EOS
@@ -169,53 +140,38 @@ export PYENV_VIRTUALENV_INIT=1;
 if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   _pyenv_vh_mtimes() {
     local -a _m
-    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null || true
+    builtin zstat -n -A _m +mtime -- \${^@}(N) 2>/dev/null || true
     _mtimes="\${(j: :)_m}"
   }
 else
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    _mtimes="\$(command stat ${_stat_fmt} "\$@" 2>/dev/null)" || true
   }
 fi
 _pyenv_virtualenv_hook() {
   local ret=\$?
-  local _mtimes
+  local _mtimes=""
+  if [ -z "\${PYENV_VERSION-}" ]; then
+    local _pvh_root="\${PYENV_ROOT:-\${HOME}/.pyenv}" _pvh_d="\${PWD%/}"
+    while [ -n "\${_pvh_d}" ] && [ ! -f "\${_pvh_d}/.python-version" ]; do
+      _pvh_d="\${_pvh_d%/*}"
+    done
+    local _pvh_file="\${_pvh_d}/.python-version"
+    [ -f "\${_pvh_file}" ] || _pvh_file="\${_pvh_root}/version"
+    _pyenv_vh_mtimes "\${_pvh_file}" "\${_pvh_root}/versions"
+  fi
   if [ "\${PYENV_VERSION-}" = "\${_PYENV_VH_VERSION-}" ] \\
-    && [ "\${VIRTUAL_ENV-}" = "\${_PYENV_VH_VENV-}" ]; then
-    if [ -n "\${PYENV_VERSION-}" ]; then
-      return \$ret
-    fi
-    if [ "\${PWD}" = "\${_PYENV_VH_PWD-}" ]; then
-      _pyenv_vh_mtimes
-      if [ "\${_mtimes}" = "\${_PYENV_VH_MTIMES-}" ]; then
-        return \$ret
-      fi
-    fi
+    && [ "\${VIRTUAL_ENV-}" = "\${_PYENV_VH_VENV-}" ] \\
+    && [ "\${_mtimes}" = "\${_PYENV_VH_MTIMES-}" ]; then
+    return \$ret
   fi
   if [ -n "\${VIRTUAL_ENV-}" ]; then
     eval "\$(pyenv sh-activate --quiet || pyenv sh-deactivate --quiet || true)" || true
   else
     eval "\$(pyenv sh-activate --quiet || true)" || true
   fi
-  _PYENV_VH_PWD="\${PWD}"
   _PYENV_VH_VERSION="\${PYENV_VERSION-}"
   _PYENV_VH_VENV="\${VIRTUAL_ENV-}"
-  local _pvh_d="\${PWD}" _pvh_found_local=0
-  _PYENV_VH_PATHS=()
-  while :; do
-    _PYENV_VH_PATHS+=("\${_pvh_d}/.python-version")
-    if [ -f "\${_pvh_d}/.python-version" ]; then
-      _pvh_found_local=1
-      break
-    fi
-    [ "\${_pvh_d}" = "/" ] && break
-    _pvh_d="\${_pvh_d%/*}"
-    [ -z "\${_pvh_d}" ] && _pvh_d="/"
-  done
-  if [ "\${_pvh_found_local}" = "0" ]; then
-    _PYENV_VH_PATHS+=("\${PYENV_ROOT:-\${HOME}/.pyenv}/version")
-  fi
-  _pyenv_vh_mtimes
   _PYENV_VH_MTIMES="\${_mtimes}"
   return \$ret
 };
@@ -241,9 +197,9 @@ EOS
 #!/bin/sh
 [ "\$1" != "sh-activate" ] || echo "activate"
 SH
-  mkdir -p "${TMP}/project/src"
+  mkdir -p "${TMP}/project/src" "${TMP}/project/docs" "${TMP}/root/versions"
   # Creating files in them gives a different mtime even within the same second
-  touch -t 200001010000 "${TMP}/project" "${TMP}/project/src"
+  touch -t 200001010000 "${TMP}/project" "${TMP}/project/src" "${TMP}/root/versions"
   cat > "${TMP}/hook.bash" <<"SH"
 eval "$(pyenv-virtualenv-init - bash)"
 activate() { echo "$step"; }
@@ -251,6 +207,9 @@ prompt() { step="$1"; _pyenv_virtualenv_hook; }
 cd "${TMP}/project/src"
 prompt "first prompt"
 prompt "unchanged"
+cd ../docs
+prompt "other directory, same version file"
+cd ../src
 touch file ../file
 prompt "unrelated files"
 touch ../.python-version
@@ -261,6 +220,8 @@ touch -t 200001010000 .python-version
 prompt "version file changed"
 rm .python-version
 prompt "version file deleted"
+mkdir "${PYENV_ROOT}/versions/venv"
+prompt "version installed"
 SH
 
   PYENV_ROOT="${TMP}/root" PYENV_VERSION= run bash -e "${TMP}/hook.bash"
@@ -272,5 +233,6 @@ version file created in parent
 version file moved
 version file changed
 version file deleted
+version installed
 OUT
 }

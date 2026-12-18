@@ -9,12 +9,13 @@
 set -e
 [ -n "$PYENV_DEBUG" ] && set -x
 
-# Detect stat format for mtime: GNU uses -c %Y, BSD uses -f %m
+# Detect stat format for mtime and name: GNU uses -c %Y:%n, BSD uses -f %m:%N
+# Names tell apart version files with the same mtime
 # -L follows symlinks: a symlinked .python-version reflects target changes
-if stat -L -c %Y / >/dev/null 2>&1; then
-  _stat_fmt="-L -c %Y"
+if stat -L -c %Y:%n / >/dev/null 2>&1; then
+  _stat_fmt="-L -c %Y:%n"
 else
-  _stat_fmt="-L -f %m"
+  _stat_fmt="-L -f %m:%N"
 fi
 
 # Check for version-name hooks at init time. Hooks can alter version
@@ -130,6 +131,9 @@ EOS
   ;;
 esac
 
+# The hook watches version files, including nonexistent ones, rather than their directories
+# because a directory's mtime changes whenever any file is created or deleted there.
+# `stat' fails for nonexistent files, this must not exit a shell with `set -e'.
 case "$shell" in
 fish )
   cat <<EOS
@@ -146,7 +150,7 @@ EOS
     end
     if test "\$PWD" = "\$_PYENV_VH_PWD"
       set -l mtimes (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
-      if test (string join " " \$mtimes) = (string join " " \$_PYENV_VH_MTIMES)
+      if test "\$mtimes" = "\$_PYENV_VH_MTIMES"
         return \$ret
       end
     end
@@ -171,14 +175,10 @@ EOS
   set -l _pvh_found_local 0
   set -g _PYENV_VH_PATHS
   while true
-    if test -f "\$d/.python-version"; or test -L "\$d/.python-version"
-      set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d/.python-version"
-      if test -f "\$d/.python-version"
-        set _pvh_found_local 1
-        break
-      end
-    else
-      set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d"
+    set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$d/.python-version"
+    if test -f "\$d/.python-version"
+      set _pvh_found_local 1
+      break
     end
     test "\$d" = "/"; and break
     set d (string replace -r '/[^/]*\$' '' -- "\$d")
@@ -210,7 +210,7 @@ bash|zsh )
 if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   _pyenv_vh_mtimes() {
     local -a _m
-    builtin zstat -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null
+    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null || true
     _mtimes="\${(j: :)_m}"
   }
 else
@@ -218,7 +218,7 @@ EOS
     fi
   cat <<EOS
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)"
+    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
   }
 EOS
     if [[ $shell == "zsh" ]]; then
@@ -266,14 +266,10 @@ EOS
   local _pvh_d="${PWD}" _pvh_found_local=0
   _PYENV_VH_PATHS=()
   while :; do
-    if [ -f "${_pvh_d}/.python-version" ] || [ -L "${_pvh_d}/.python-version" ]; then
-      _PYENV_VH_PATHS+=("${_pvh_d}/.python-version")
-      if [ -f "${_pvh_d}/.python-version" ]; then
-        _pvh_found_local=1
-        break
-      fi
-    else
-      _PYENV_VH_PATHS+=("${_pvh_d}")
+    _PYENV_VH_PATHS+=("${_pvh_d}/.python-version")
+    if [ -f "${_pvh_d}/.python-version" ]; then
+      _pvh_found_local=1
+      break
     fi
     [ "${_pvh_d}" = "/" ] && break
     _pvh_d="${_pvh_d%/*}"

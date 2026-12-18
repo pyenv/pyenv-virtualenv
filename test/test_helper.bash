@@ -1,11 +1,11 @@
 export TMP="$BATS_TEST_DIRNAME/tmp"
 
-# Detect stat format for mtime: GNU uses -c %Y, BSD uses -f %m
+# Detect stat format for mtime and name: GNU uses -c %Y:%n, BSD uses -f %m:%N
 # Must match the detection in bin/pyenv-virtualenv-init
-if stat -L -c %Y / >/dev/null 2>&1; then
-  _stat_fmt="-L -c %Y"
+if stat -L -c %Y:%n / >/dev/null 2>&1; then
+  _stat_fmt="-L -c %Y:%n"
 else
-  _stat_fmt="-L -f %m"
+  _stat_fmt="-L -f %m:%N"
 fi
 export PS4='+(${BASH_SOURCE}:${LINENO}): ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
 

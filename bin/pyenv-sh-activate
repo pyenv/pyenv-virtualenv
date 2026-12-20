@@ -135,7 +135,11 @@ for version in "${versions[@]}"; do
 done
 
 shell="${PYENV_SHELL:-${SHELL##*/}}"
-prefix="$(pyenv-prefix "${venv}")"
+# Don't spawn `pyenv-prefix' for a direct match, same as in `pyenv-virtualenv-prefix'
+prefix="${PYENV_ROOT}/versions/${venv}"
+if [[ ! -d "$prefix" ]]; then
+  prefix="$(pyenv-prefix "${venv}")"
+fi
 
 # Keep the pyenv version path as-is for VIRTUAL_ENV. pyenv-virtualenv installs a
 # symlink at $PYENV_ROOT/versions/<name> pointing at .../envs/<name>; shims put

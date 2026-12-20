@@ -613,7 +613,6 @@ EOS
 
   stub pyenv-version-name "echo myenv"
   stub pyenv-virtualenv-prefix "myenv : echo \"${PYENV_ROOT}/versions/myenv\""
-  stub pyenv-prefix "myenv : echo \"${PYENV_ROOT}/versions/myenv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="myenv" run pyenv-sh-activate
@@ -627,6 +626,5 @@ EOS
 
   unstub pyenv-version-name
   unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }

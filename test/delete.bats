@@ -203,6 +203,62 @@ OUT
   unstub pyenv-virtualenv-prefix
 }
 
+@test "not delete a directory outside versions via .." {
+  mkdir -p "${PYENV_ROOT}/versions/3.8.0/envs/keepme"
+  echo keep > "${PYENV_ROOT}/versions/3.8.0/envs/keepme/marker"
+  mkdir -p "${PYENV_ROOT}/../outside-escape/envs/victim"
+  echo victim > "${PYENV_ROOT}/../outside-escape/envs/victim/marker"
+
+  # versions/3.8.0/envs/../../../.. is the parent of $PYENV_ROOT
+  run pyenv-virtualenv-delete -f "3.8.0/envs/../../../../outside-escape/envs/victim"
+
+  assert_failure
+  assert_output "pyenv-virtualenv: \`3.8.0/envs/../../../../outside-escape/envs/victim' is not a virtualenv."
+
+  [ -f "${PYENV_ROOT}/../outside-escape/envs/victim/marker" ]
+  [ -f "${PYENV_ROOT}/versions/3.8.0/envs/keepme/marker" ]
+}
+
+@test "not delete base install files via envs/.." {
+  mkdir -p "${PYENV_ROOT}/versions/3.8.0/bin"
+  mkdir -p "${PYENV_ROOT}/versions/3.8.0/envs/keepme"
+  echo py > "${PYENV_ROOT}/versions/3.8.0/bin/python"
+
+  run pyenv-virtualenv-delete -f "3.8.0/envs/../bin"
+
+  assert_failure
+  assert_output "pyenv-virtualenv: \`3.8.0/envs/../bin' is not a virtualenv."
+
+  [ -f "${PYENV_ROOT}/versions/3.8.0/bin/python" ]
+  [ -d "${PYENV_ROOT}/versions/3.8.0/envs/keepme" ]
+}
+
+@test "not delete base install via full path with .." {
+  mkdir -p "${PYENV_ROOT}/versions/3.8.0/bin"
+  echo py > "${PYENV_ROOT}/versions/3.8.0/bin/python"
+
+  run pyenv-virtualenv-delete -f "${PYENV_ROOT}/versions/3.8.0/envs/.."
+
+  assert_failure
+  assert_output "pyenv-virtualenv: \`${PYENV_ROOT}/versions/3.8.0/envs/..' is not a virtualenv."
+
+  [ -f "${PYENV_ROOT}/versions/3.8.0/bin/python" ]
+}
+
+@test "not delete through a symlink that points outside versions" {
+  mkdir -p "${TMP}/outside-link/envs/victim"
+  echo victim > "${TMP}/outside-link/envs/victim/marker"
+  mkdir -p "${PYENV_ROOT}/versions"
+  ln -s "${TMP}/outside-link" "${PYENV_ROOT}/versions/evil-link"
+
+  run pyenv-virtualenv-delete -f "evil-link/envs/victim"
+
+  assert_failure
+  assert_output "pyenv-virtualenv: \`evil-link/envs/victim' is not a virtualenv."
+
+  [ -f "${TMP}/outside-link/envs/victim/marker" ]
+}
+
 @test "not delete version by full path that is not a virtualenv" {
   mkdir -p "${PYENV_ROOT}/versions/2.7.11"
 

@@ -29,6 +29,49 @@ resolve_link() {
   $(type -p greadlink readlink | head -1) "$1"
 }
 
+# `rm -rf` follows `..` and symlinks. An argument that merely contains `/envs/`
+# can name a base install, or a directory outside $PYENV_ROOT. Only a real
+# env location is removable: versions/<name> or versions/<base>/envs/<name>.
+refuse_not_virtualenv() {
+  echo "pyenv-virtualenv: \`$1' is not a virtualenv." 1>&2
+  exit 1
+}
+
+assert_virtualenv_path() {
+  local user_arg="$1"
+  local target="$2"
+  local root_physical physical rel base name
+
+  root_physical="$(cd -P -- "$PYENV_ROOT" && pwd -P)" || refuse_not_virtualenv "$user_arg"
+  physical="$(cd -P -- "$target" && pwd -P)" || refuse_not_virtualenv "$user_arg"
+  case "$physical" in
+    "${root_physical}/versions/"*)
+      rel="${physical#"${root_physical}/versions/"}"
+      ;;
+    *)
+      refuse_not_virtualenv "$user_arg"
+      ;;
+  esac
+  case "$rel" in
+    */envs/*)
+      base="${rel%%/envs/*}"
+      name="${rel#*/envs/}"
+      case "$base" in */*|"") refuse_not_virtualenv "$user_arg" ;; esac
+      case "$name" in */*|"") refuse_not_virtualenv "$user_arg" ;; esac
+      ;;
+    */*|"")
+      refuse_not_virtualenv "$user_arg"
+      ;;
+    *)
+      # versions/<name> is only valid for a short name, not for an envs/ path
+      # that walked up to the base installation.
+      if [ -n "${EXPECT_ENVS_LAYOUT}" ]; then
+        refuse_not_virtualenv "$user_arg"
+      fi
+      ;;
+  esac
+}
+
 usage() {
   pyenv-help virtualenv-delete 2>/dev/null
   [ -z "$1" ] || exit "$1"
@@ -57,12 +100,29 @@ case "$DEFINITION" in
   ;;
 esac
 
+# Reject '.' / '..' before joining onto $PYENV_ROOT/versions. `rm` would
+# follow them; the `/envs/` string check below would not.
+OLDIFS="$IFS"
+IFS=/
+read -r -a definition_parts <<< "$DEFINITION"
+IFS="$OLDIFS"
+for definition_part in "${definition_parts[@]}"; do
+  case "$definition_part" in
+  "." | ".." )
+    refuse_not_virtualenv "$1"
+    ;;
+  esac
+done
+unset definition_parts definition_part
+
 VERSION_NAME="${DEFINITION##*/}"
 # Must initialize because it might be set in the environment
 ENV_PREFIX=
 ENV_COMPAT_PREFIX="${PYENV_ROOT}/versions/${VERSION_NAME}"
+unset EXPECT_ENVS_LAYOUT
 
 if [[ "${DEFINITION}" != "${DEFINITION%/envs/*}" ]]; then
+  EXPECT_ENVS_LAYOUT=1
   ENV_PREFIX="${PYENV_ROOT}/versions/${DEFINITION}"
   if [ -L "${ENV_COMPAT_PREFIX}" ]; then
     if [[ "${ENV_PREFIX}" != "$(resolve_link "${ENV_COMPAT_PREFIX}" 2>/dev/null || true)" ]]; then
@@ -99,6 +159,8 @@ if [ ! -d "$ENV_PREFIX" ]; then
     exit 0
   fi
 fi
+
+assert_virtualenv_path "$1" "$ENV_PREFIX"
 
 # Define `before_virtualenv_delete` and `after_virtualenv_delete` functions
 # that allow plugin hooks to register a string of code for execution

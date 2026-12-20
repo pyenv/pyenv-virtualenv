@@ -22,7 +22,8 @@ unstub_pyenv() {
   teardown_version "${PYENV_VERSION}"
 }
 
-@test "create virtualenv from given version" {
+@test "create virtualenv from given version with spaces in PYENV_ROOT" {
+  export PYENV_ROOT="${TMP}/pyenv root"
   export PYENV_VERSION="2.7.11"
   stub_pyenv "${PYENV_VERSION}"
   stub pyenv-virtualenv-prefix " : false"

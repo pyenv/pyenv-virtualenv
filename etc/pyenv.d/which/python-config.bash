@@ -3,7 +3,9 @@
 # version of the virtualenv.
 # https://github.com/yyuu/pyenv/issues/397
 
-if [ ! -x "${PYENV_COMMAND_PATH}" ] && [[ "${PYENV_COMMAND_PATH##*/}" == "python"*"-config" ]]; then
+# pyenv-which clears PYENV_COMMAND_PATH if the system PATH lookup fails,
+# so take the command name from PYENV_COMMAND.
+if [ ! -x "${PYENV_COMMAND_PATH}" ] && [[ "${PYENV_COMMAND##*/}" == "python"*"-config" ]]; then
   OLDIFS="${IFS}"
   IFS=:
   version="$(pyenv-version-name)"
@@ -34,7 +36,7 @@ if [ ! -x "${PYENV_COMMAND_PATH}" ] && [[ "${PYENV_COMMAND_PATH##*/}" == "python
           virtualenv_prefix="$(cat "${virtualenv_orig_prefix}" 2>/dev/null || true)"
         fi
       fi
-      virtualenv_command_path="${virtualenv_prefix}/bin/${PYENV_COMMAND_PATH##*/}"
+      virtualenv_command_path="${virtualenv_prefix}/bin/${PYENV_COMMAND##*/}"
       if [ -x "${virtualenv_command_path}" ]; then
         PYENV_COMMAND_PATH="${virtualenv_command_path}"
       fi

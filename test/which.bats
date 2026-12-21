@@ -61,3 +61,14 @@ OUT
   assert_success ""
   unstub pyenv-version-name
 }
+
+@test "ignore a non-executable file with the requested command name" {
+  configure_venv true
+  stub pyenv-version-name "echo env"
+  chmod -x "${PYENV_ROOT}/versions/base/bin/tool"
+
+  run which_hook ""
+
+  assert_success ""
+  unstub pyenv-version-name
+}

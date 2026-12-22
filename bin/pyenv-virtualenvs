@@ -93,41 +93,45 @@ print_version() {
 
 shopt -s dotglob
 shopt -s nullglob
-version_dir_entries=("$versions_dir"/*)
-venv_dir_entries=("$versions_dir"/*/envs/*)
+entries=("$versions_dir"/*/envs/* "$versions_dir"/*)
 
-if sort --version-sort </dev/null >/dev/null 2>&1; then
-    # system sort supports version sorting
-    OLDIFS="$IFS"
-    # VAR=() of unquoted value does glob expansion (against the current dir's contents) after IFS-splitting
-    # which is undesired
+if (( ${#entries[@]} > 1 )); then
+  # Sort both groups at once. Keep glob order if sort lacks --version-sort.
+  OLDIFS="$IFS"
+  IFS=$'\n'
+  if sorted=$(sort --version-sort <<<"${entries[*]}" 2>/dev/null); then
+    # Split on newlines only, without expanding glob characters in names.
     set -f
-    IFS=$'\n'
-    version_dir_entries=($(sort --version-sort <<<"${version_dir_entries[*]}"))
-    venv_dir_entries=($(sort --version-sort <<<"${venv_dir_entries[*]}"))
+    entries=($sorted)
     set +f
-    IFS="$OLDIFS"
+  fi
+  IFS="$OLDIFS"
 fi
 
-for env_path in "${venv_dir_entries[@]}"; do
-  if [[ -d ${env_path} ]]; then
-    print_version "${env_path#"${PYENV_ROOT}"/versions/}" "${env_path}"
+# Print nested environments first, then top-level environments and aliases.
+version_dir_entries=()
+for version in "${entries[@]#"$versions_dir"/}"; do
+  if [[ "$version" != */* ]]; then
+    version_dir_entries+=("$version")
+  elif [[ -d "$versions_dir/$version" ]]; then
+    print_version "$version" "$versions_dir/$version"
   fi
 done
 
-for env_path in "${version_dir_entries[@]}"; do
+for version in "${version_dir_entries[@]}"; do
+  env_path="$versions_dir/$version"
   if [[ -d ${env_path} ]]; then
     if [[ -L ${env_path} ]]; then
       # Skip links to things other than virtualenvs, e.g. aliases for Python installations.
       # Conda envs don't have `bin/activate'.
       if [[ -z $skip_aliases ]] && \
          [[ -f "${env_path}/bin/activate" || -d "${env_path}/conda-meta" ]]; then
-        print_version "${env_path#"${PYENV_ROOT}"/versions/}" "${env_path}"
+        print_version "$version" "${env_path}"
       fi
     # Mimics the test from pyenv-virtualenv-prefix
     # XXX: refactor itto a shared module ?
     elif [[ -f "${env_path}/bin/activate" ]]; then
-      print_version "${env_path#"${PYENV_ROOT}"/versions/}" "${env_path}"
+      print_version "$version" "${env_path}"
     fi
   fi
 done

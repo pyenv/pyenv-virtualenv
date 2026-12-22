@@ -120,21 +120,25 @@ OUT
 @test "sort supports version sorting" {
   create_m_venv "2.7.6" "venv27"
   create_m_venv "3.3.3" "venv33"
+  create_m_system_venv "3.9.11" "0 [env]"
   # Output the entries in reverse so that the result differs from the glob order
   create_path_executable sort <<SH
 #!$BASH
 [ "\$1" == "--version-sort" ] || exit 1
+echo called >> "$TMP/sort-calls"
 sed -n '1!G;h;\$p'
 SH
 
   run pyenv-virtualenvs --bare
 
   assert_success
+  [ "$(cat "$TMP/sort-calls")" = called ]
   assert_output <<OUT
 3.3.3/envs/venv33
 2.7.6/envs/venv27
 venv33
 venv27
+0 [env]
 OUT
 }
 
@@ -143,6 +147,7 @@ OUT
   create_m_venv "3.9.18" "venv3.9"
   create_path_executable sort <<SH
 #!$BASH
+echo "$PYENV_ROOT/versions/venv3.9"
 exit 1
 SH
 
@@ -155,6 +160,21 @@ SH
 venv3.10
 venv3.9
 OUT
+}
+
+@test "skip sorting a single virtual environment" {
+  create_m_system_venv "3.9.11" "only env"
+  create_path_executable sort <<SH
+#!$BASH
+touch "$TMP/sort-called"
+exit 1
+SH
+
+  run pyenv-virtualenvs --bare
+
+  assert_success
+  assert_output "only env"
+  [ ! -e "$TMP/sort-called" ]
 }
 
 @test "list bare virtual environments without aliases" {

@@ -136,6 +136,27 @@ esac
 # `stat' fails for nonexistent files, this must not exit a shell with `set -e'.
 case "$shell" in
 fish )
+  if [ -z "$_has_version_hooks" ]; then
+    # Older Fish rejects a literal 'builtin path' even in an unused branch.
+    # Keep one slot per watched path so moving a file without changing its
+    # mtime still invalidates the cache.
+    cat <<EOS
+begin
+  set -l _pvh_cmd path
+  if builtin -q path 2>/dev/null; and builtin \$_pvh_cmd mtime -q / 2>/dev/null
+    function _pyenv_vh_mtimes --inherit-variable _pvh_cmd
+      for file in \$_PYENV_VH_PATHS
+        builtin \$_pvh_cmd mtime -- "\$file"; or echo -
+      end
+    end
+  else
+    function _pyenv_vh_mtimes
+      stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null
+    end
+  end
+end
+EOS
+  fi
   cat <<EOS
 function _pyenv_virtualenv_hook --on-event fish_prompt;
   set -l ret \$status
@@ -149,7 +170,7 @@ EOS
       return \$ret
     end
     if test "\$PWD" = "\$_PYENV_VH_PWD"
-      set -l mtimes (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
+      set -l mtimes (_pyenv_vh_mtimes)
       if test "\$mtimes" = "\$_PYENV_VH_MTIMES"
         return \$ret
       end
@@ -189,7 +210,7 @@ EOS
     test -n "\$_pvh_root"; or set _pvh_root "\$HOME/.pyenv"
     set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$_pvh_root/version"
   end
-  set -g _PYENV_VH_MTIMES (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
+  set -g _PYENV_VH_MTIMES (_pyenv_vh_mtimes)
 EOS
   fi
 

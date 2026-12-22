@@ -113,6 +113,20 @@ while set index (contains -i -- "${TMP}/pyenv/plugins/pyenv-virtualenv/shims" \$
 set -eg PATH[\$index]; end; set -e index
 set -gx PATH '${TMP}/pyenv/plugins/pyenv-virtualenv/shims' \$PATH;
 set -gx PYENV_VIRTUALENV_INIT 1;
+begin
+  set -l _pvh_cmd path
+  if builtin -q path 2>/dev/null; and builtin \$_pvh_cmd mtime -q / 2>/dev/null
+    function _pyenv_vh_mtimes --inherit-variable _pvh_cmd
+      for file in \$_PYENV_VH_PATHS
+        builtin \$_pvh_cmd mtime -- "\$file"; or echo -
+      end
+    end
+  else
+    function _pyenv_vh_mtimes
+      stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null
+    end
+  end
+end
 function _pyenv_virtualenv_hook --on-event fish_prompt;
   set -l ret \$status
   if test "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
@@ -121,7 +135,7 @@ function _pyenv_virtualenv_hook --on-event fish_prompt;
       return \$ret
     end
     if test "\$PWD" = "\$_PYENV_VH_PWD"
-      set -l mtimes (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
+      set -l mtimes (_pyenv_vh_mtimes)
       if test "\$mtimes" = "\$_PYENV_VH_MTIMES"
         return \$ret
       end
@@ -153,10 +167,59 @@ function _pyenv_virtualenv_hook --on-event fish_prompt;
     test -n "\$_pvh_root"; or set _pvh_root "\$HOME/.pyenv"
     set -g _PYENV_VH_PATHS \$_PYENV_VH_PATHS "\$_pvh_root/version"
   end
-  set -g _PYENV_VH_MTIMES (stat ${_stat_fmt} \$_PYENV_VH_PATHS 2>/dev/null)
+  set -g _PYENV_VH_MTIMES (_pyenv_vh_mtimes)
   return \$ret
 end
 EOS
+}
+
+@test "fish tracks moved version files and symlink targets using path mtime where available" {
+  fish --no-config -c true 2>/dev/null || skip "fish --no-config not available"
+
+  create_path_executable pyenv <<'SH'
+#!/bin/sh
+[ "$1" != activate ] || echo "$step"
+SH
+  mkdir -p "${TMP}/project/src"
+  pyenv-virtualenv-init - fish > "${TMP}/hook.fish"
+  # Record only stat calls made at prompt time, after initialization.
+  create_path_executable stat <<SH
+#!/bin/sh
+: > "\$TMP/stat.called"
+exec "$(command -v stat)" "\$@"
+SH
+  cat >> "${TMP}/hook.fish" <<'FISH'
+function prompt
+  set -gx step $argv[1]
+  _pyenv_virtualenv_hook
+end
+cd "$TMP/project/src"
+prompt initial
+prompt unchanged
+touch -t 200001010000 ../target
+ln -s "$TMP/project/target" ../.python-version
+prompt parent
+mv ../.python-version .
+prompt moved
+touch -t 200101010000 ../target
+prompt edited
+rm ../target
+prompt removed
+prompt unchanged
+FISH
+
+  PYENV_ROOT="${TMP}/root" PYENV_VERSION= VIRTUAL_ENV= run fish --no-config "${TMP}/hook.fish"
+  assert_success
+  assert_output <<OUT
+initial
+parent
+moved
+edited
+removed
+OUT
+  if fish --no-config -c 'builtin -q path; and path mtime -q /' 2>/dev/null; then
+    assert [ ! -e "${TMP}/stat.called" ]
+  fi
 }
 
 @test "outputs zsh-specific syntax" {

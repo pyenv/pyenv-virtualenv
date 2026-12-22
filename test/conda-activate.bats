@@ -30,7 +30,6 @@ teardown() {
 
   setup_conda "anaconda-2.3.0"
   stub pyenv-version-name "echo anaconda-2.3.0"
-  stub pyenv-virtualenv-prefix "anaconda-2.3.0 : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="anaconda-2.3.0" run pyenv-sh-activate
@@ -47,7 +46,6 @@ export CONDA_PREFIX="${TMP}/pyenv/versions/anaconda-2.3.0";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0"
 }
@@ -57,7 +55,6 @@ EOS
 
   setup_conda "anaconda-2.3.0"
   stub pyenv-version-name "echo anaconda-2.3.0"
-  stub pyenv-virtualenv-prefix "anaconda-2.3.0 : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="anaconda-2.3.0" PYENV_VIRTUALENV_PROMPT='venv:{venv}' run pyenv-sh-activate
@@ -74,7 +71,6 @@ export CONDA_PREFIX="${TMP}/pyenv/versions/anaconda-2.3.0";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0"
 }
@@ -84,7 +80,6 @@ EOS
 
   setup_conda "anaconda-2.3.0"
   stub pyenv-version-name "echo anaconda-2.3.0"
-  stub pyenv-virtualenv-prefix "anaconda-2.3.0 : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="anaconda-2.3.0" run pyenv-sh-activate
@@ -111,7 +106,6 @@ set -gx CONDA_PREFIX "${TMP}/pyenv/versions/anaconda-2.3.0";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0"
 }
@@ -121,7 +115,6 @@ EOS
 
   setup_conda "anaconda-2.3.0"
   setup_conda "miniconda-3.9.1"
-  stub pyenv-virtualenv-prefix "miniconda-3.9.1 : echo \"${PYENV_ROOT}/versions/miniconda-3.9.1\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="anaconda-2.3.0" run pyenv-sh-activate "miniconda-3.9.1"
@@ -139,7 +132,6 @@ export PS1="(miniconda-3.9.1) \${PS1:-}";
 export CONDA_PREFIX="${TMP}/pyenv/versions/miniconda-3.9.1";
 EOS
 
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0"
   teardown_conda "miniconda-3.9.1"
@@ -150,7 +142,6 @@ EOS
 
   setup_conda "anaconda-2.3.0" "foo"
   stub pyenv-version-name "echo anaconda-2.3.0/envs/foo"
-  stub pyenv-virtualenv-prefix "anaconda-2.3.0/envs/foo : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="anaconda-2.3.0/envs/foo" run pyenv-sh-activate
@@ -168,7 +159,6 @@ export CONDA_PREFIX="${TMP}/pyenv/versions/anaconda-2.3.0/envs/foo";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0" "foo"
 }
@@ -178,7 +168,6 @@ EOS
 
   setup_conda "anaconda-2.3.0" "foo"
   stub pyenv-version-name "echo anaconda-2.3.0/envs/foo"
-  stub pyenv-virtualenv-prefix "anaconda-2.3.0/envs/foo : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="anaconda-2.3.0/envs/foo" run pyenv-sh-activate
@@ -206,7 +195,6 @@ source "${PYENV_ROOT}/versions/anaconda-2.3.0/envs/foo/etc/conda/activate.d/acti
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0" "foo"
 }
@@ -216,7 +204,6 @@ EOS
 
   setup_conda "anaconda-2.3.0" "foo"
   setup_conda "miniconda-3.9.1" "bar"
-  stub pyenv-virtualenv-prefix "miniconda-3.9.1/envs/bar : echo \"${PYENV_ROOT}/versions/miniconda-3.9.1\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="anaconda-2.3.0/envs/foo" run pyenv-sh-activate "miniconda-3.9.1/envs/bar"
@@ -235,8 +222,34 @@ export CONDA_PREFIX="${TMP}/pyenv/versions/miniconda-3.9.1/envs/bar";
 . "${PYENV_ROOT}/versions/miniconda-3.9.1/envs/bar/etc/conda/activate.d/activate.sh";
 EOS
 
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
   teardown_conda "anaconda-2.3.0" "foo"
   teardown_conda "miniconda-3.9.1" "bar"
+}
+
+@test "activate conda root by version prefix" {
+  export PYENV_VIRTUALENV_INIT=1
+
+  setup_conda "anaconda-2.3.0"
+  stub pyenv-prefix "anaconda : echo \"${PYENV_ROOT}/versions/anaconda-2.3.0\""
+  stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
+
+  PYENV_SHELL="bash" run pyenv-sh-activate "anaconda"
+
+  assert_success
+  assert_output <<EOS
+deactivated
+export PYENV_VERSION="anaconda";
+export PYENV_ACTIVATE_SHELL=1;
+export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/anaconda-2.3.0";
+export VIRTUAL_ENV="${PYENV_ROOT}/versions/anaconda-2.3.0";
+export CONDA_DEFAULT_ENV="root";
+export _OLD_VIRTUAL_PS1="\${PS1:-}";
+export PS1="(anaconda) \${PS1:-}";
+export CONDA_PREFIX="${PYENV_ROOT}/versions/anaconda-2.3.0";
+EOS
+
+  unstub pyenv-prefix
+  unstub pyenv-sh-deactivate
+  teardown_conda "anaconda-2.3.0"
 }

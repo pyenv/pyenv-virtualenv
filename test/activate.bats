@@ -18,14 +18,14 @@ setup() {
   unset PYENV_VIRTUALENV_PROMPT
   unset _OLD_VIRTUAL_PS1
   stub pyenv-hooks "activate : echo"
+  setup_m_venv "venv"
+  setup_m_venv "venv27"
 }
 
 @test "activate virtualenv from current version" {
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" run pyenv-sh-activate
@@ -40,8 +40,6 @@ export PS1="(venv) \${PS1:-}";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -49,8 +47,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" PYENV_VIRTUALENV_PROMPT='venv:{venv}' run pyenv-sh-activate
@@ -65,8 +61,6 @@ export PS1="venv:venv \${PS1:-}";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -74,8 +68,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" run pyenv-sh-activate --quiet
@@ -90,8 +82,6 @@ export PS1="(venv) \${PS1:-}";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -100,8 +90,6 @@ EOS
   export PYENV_VIRTUALENV_VERBOSE_ACTIVATE=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" run pyenv-sh-activate --verbose
@@ -117,8 +105,6 @@ export PS1="(venv) \${PS1:-}";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -126,8 +112,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" run pyenv-sh-activate
@@ -144,8 +128,6 @@ export PS1="(venv) \${PS1:-}";
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -153,8 +135,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" run pyenv-sh-activate
@@ -179,8 +159,6 @@ end
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -188,8 +166,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" run pyenv-sh-activate --quiet
@@ -214,8 +190,6 @@ end
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -223,8 +197,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" PYENV_VIRTUALENV_PROMPT='venv:{venv}' run pyenv-sh-activate
@@ -249,8 +221,6 @@ end
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -258,8 +228,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" PYENV_VIRTUALENV_PROMPT="it's \\ \"{venv}\" \$HOME" run pyenv-sh-activate
@@ -284,8 +252,6 @@ end
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
@@ -293,8 +259,6 @@ EOS
   export PYENV_VIRTUALENV_INIT=
 
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" run pyenv-sh-activate
@@ -321,16 +285,12 @@ end
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
 @test "activate virtualenv from command-line argument" {
   export PYENV_VIRTUALENV_INIT=1
 
-  stub pyenv-virtualenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
-  stub pyenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" run pyenv-sh-activate "venv27"
@@ -346,16 +306,12 @@ export _OLD_VIRTUAL_PS1="\${PS1:-}";
 export PS1="(venv27) \${PS1:-}";
 EOS
 
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
 @test "activate virtualenv from command-line argument (without pyenv-virtualenv-init)" {
   export PYENV_VIRTUALENV_INIT=
 
-  stub pyenv-virtualenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
-  stub pyenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="venv" run pyenv-sh-activate "venv27"
@@ -371,16 +327,12 @@ export _OLD_VIRTUAL_PS1="\${PS1:-}";
 export PS1="(venv27) \${PS1:-}";
 EOS
 
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
 @test "activate virtualenv from command-line argument (fish)" {
   export PYENV_VIRTUALENV_INIT=1
 
-  stub pyenv-virtualenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
-  stub pyenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" run pyenv-sh-activate "venv27"
@@ -406,16 +358,12 @@ function fish_prompt
 end
 EOS
 
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-sh-deactivate
 }
 
 @test "activate virtualenv from command-line argument (fish) (without pyenv-virtualenv-init)" {
   export PYENV_VIRTUALENV_INIT=
 
-  stub pyenv-virtualenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
-  stub pyenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="fish" PYENV_VERSION="venv" run pyenv-sh-activate "venv27"
@@ -441,8 +389,50 @@ function fish_prompt
 end
 EOS
 
-  unstub pyenv-virtualenv-prefix
+  unstub pyenv-sh-deactivate
+}
+
+@test "activate virtualenv of the current version that has no link in versions" {
+  export PYENV_VIRTUALENV_INIT=1
+
+  setup_m_venv "3.5.1/envs/foo"
+  stub pyenv-prefix "foo : false"
+  stub pyenv-version-name "echo 3.5.1"
+  stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
+
+  PYENV_SHELL="bash" run pyenv-sh-activate "foo"
+
+  assert_success
+  assert_output <<EOS
+deactivated
+export PYENV_VERSION="3.5.1/envs/foo";
+export PYENV_ACTIVATE_SHELL=1;
+export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/3.5.1/envs/foo";
+export VIRTUAL_ENV="${PYENV_ROOT}/versions/3.5.1/envs/foo";
+export _OLD_VIRTUAL_PS1="\${PS1:-}";
+export PS1="(3.5.1/envs/foo) \${PS1:-}";
+EOS
+
   unstub pyenv-prefix
+  unstub pyenv-version-name
+  unstub pyenv-sh-deactivate
+}
+
+@test "activate virtualenv if the scripts are symlinked" {
+  export PYENV_VIRTUALENV_INIT=1
+
+  # Homebrew only links `bin'
+  mkdir -p "${TMP}/bin"
+  ln -s "${BATS_TEST_DIRNAME}/../bin/pyenv-sh-activate" "${TMP}/bin/"
+  stub pyenv-version-name "echo venv"
+  stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
+
+  PYENV_SHELL="bash" run pyenv-sh-activate
+
+  assert_success
+  assert_output_contains "export VIRTUAL_ENV=\"${PYENV_ROOT}/versions/venv\";"
+
+  unstub pyenv-version-name
   unstub pyenv-sh-deactivate
 }
 
@@ -464,7 +454,7 @@ EOS
 }
 
 @test "should fail if the version is not a virtualenv" {
-  stub pyenv-virtualenv-prefix "3.3.3 : false"
+  setup_version "3.3.3"
   stub pyenv-version-name " : echo 3.3.3"
 
   run pyenv-sh-activate "3.3.3"
@@ -475,12 +465,11 @@ pyenv-virtualenv: version \`3.3.3' is not a virtualenv
 false
 EOS
 
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-version-name
 }
 
 @test "should fail if the version is not a virtualenv (quiet)" {
-  stub pyenv-virtualenv-prefix "3.3.3 : false"
+  setup_version "3.3.3"
   stub pyenv-version-name " : echo 3.3.3"
 
   run pyenv-sh-activate --quiet "3.3.3"
@@ -490,14 +479,10 @@ EOS
 false
 EOS
 
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-version-name
 }
 
 @test "should fail if there are multiple versions" {
-  stub pyenv-virtualenv-prefix "venv : true"
-  stub pyenv-virtualenv-prefix "venv27 : true"
-
   run pyenv-sh-activate "venv" "venv27"
 
   assert_failure
@@ -505,28 +490,21 @@ EOS
 pyenv-virtualenv: cannot activate multiple versions at once: venv venv27
 false
 EOS
-
-  unstub pyenv-virtualenv-prefix
 }
 
 @test "should fail if there are multiple virtualenvs (quiet)" {
-  stub pyenv-virtualenv-prefix "venv : true"
-  stub pyenv-virtualenv-prefix "venv27 : true"
-
   run pyenv-sh-activate --quiet "venv" "venv27"
 
   assert_failure
   assert_output <<EOS
 false
 EOS
-
-  unstub pyenv-virtualenv-prefix
 }
 
 @test "should fail if the first version is not a virtualenv" {
   export PYENV_VIRTUALENV_INIT=1
 
-  stub pyenv-virtualenv-prefix "2.7.10 : false"
+  setup_version "2.7.10"
   stub pyenv-version-name " : echo 2.7.10"
 
   run pyenv-sh-activate "2.7.10" "venv27"
@@ -537,17 +515,14 @@ pyenv-virtualenv: version \`2.7.10' is not a virtualenv
 false
 EOS
 
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-version-name
 }
 
 @test "activate if the first virtualenv is a virtualenv" {
   export PYENV_VIRTUALENV_INIT=1
 
+  setup_version "2.7.10"
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
-  stub pyenv-virtualenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
-  stub pyenv-virtualenv-prefix "2.7.10 : false"
-  stub pyenv-prefix "venv27 : echo \"${PYENV_ROOT}/versions/venv27\""
 
   PYENV_SHELL="bash" run pyenv-sh-activate "venv27" "2.7.10"
 
@@ -563,8 +538,6 @@ export PS1="(venv27) \${PS1:-}";
 EOS
 
   unstub pyenv-sh-deactivate
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
 }
 
 @test "do nothing if a 3rd-party virtualenv is active" {
@@ -605,14 +578,13 @@ EOS
   export PYENV_VIRTUALENV_INIT=1
 
   # Layout matches a pyenv-virtualenv install: versions/<name> -> versions/<base>/envs/<name>
-  mkdir -p "${PYENV_ROOT}/versions/3.12.7/envs/myenv/bin"
+  setup_m_venv "3.12.7/envs/myenv"
   ln -s "${PYENV_ROOT}/versions/3.12.7/envs/myenv" "${PYENV_ROOT}/versions/myenv"
   # Shim-facing path that ends up yielding this env's python on PATH (#494).
   create_executable "myenv" "python"
   export PATH="${PYENV_ROOT}/versions/myenv/bin:${PATH}"
 
   stub pyenv-version-name "echo myenv"
-  stub pyenv-virtualenv-prefix "myenv : echo \"${PYENV_ROOT}/versions/myenv\""
   stub pyenv-sh-deactivate "--force --quiet : echo deactivated"
 
   PYENV_SHELL="bash" PYENV_VERSION="myenv" run pyenv-sh-activate
@@ -625,6 +597,5 @@ EOS
   assert_equal "${VIRTUAL_ENV}/bin/python" "${path_python}"
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
   unstub pyenv-sh-deactivate
 }

@@ -237,9 +237,18 @@ if zmodload -F zsh/stat b:zstat 2>/dev/null; then
 else
 EOS
     fi
+  # Avoid spawning stat on each prompt when no version file exists. With a cached
+  # file, go straight to stat to check for edits, removals and new overrides.
   cat <<EOS
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    local _pvh_path
+    _mtimes=
+    for _pvh_path in "\${_PYENV_VH_PATHS[@]}"; do
+      if [ -n "\${_PYENV_VH_MTIMES-}" ] || [ -e "\$_pvh_path" ]; then
+        _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+        break
+      fi
+    done
   }
 EOS
     if [[ $shell == "zsh" ]]; then

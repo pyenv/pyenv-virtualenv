@@ -54,7 +54,14 @@ echo "\${paths[*]}"')";
 export PATH="${TMP}/pyenv/plugins/pyenv-virtualenv/shims:\${PATH}";
 export PYENV_VIRTUALENV_INIT=1;
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    local _pvh_path
+    _mtimes=
+    for _pvh_path in "\${_PYENV_VH_PATHS[@]}"; do
+      if [ -n "\${_PYENV_VH_MTIMES-}" ] || [ -e "\$_pvh_path" ]; then
+        _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+        break
+      fi
+    done
   }
 _pyenv_virtualenv_hook() {
   local ret=\$?
@@ -237,7 +244,14 @@ if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   }
 else
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    local _pvh_path
+    _mtimes=
+    for _pvh_path in "\${_PYENV_VH_PATHS[@]}"; do
+      if [ -n "\${_PYENV_VH_MTIMES-}" ] || [ -e "\$_pvh_path" ]; then
+        _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+        break
+      fi
+    done
   }
 fi
 _pyenv_virtualenv_hook() {
@@ -336,4 +350,27 @@ version file moved
 version file changed
 version file deleted
 OUT
+}
+
+@test "bash prompt skips external stat until a watched path exists" {
+  stub pyenv "hooks version-name : true"
+  pyenv-virtualenv-init - bash > "$TMP/hook.bash"
+  unstub pyenv
+
+  stub stat "* : echo timestamp"
+  run bash -ec '
+    source "$TMP/hook.bash"
+    _PYENV_VH_PATHS=("$TMP/local file" "$TMP/version")
+    _pyenv_vh_mtimes
+    echo "missing=$_mtimes"
+    touch "$TMP/version"
+    _pyenv_vh_mtimes
+    echo "created=$_mtimes"
+  '
+  assert_success
+  assert_output <<OUT
+missing=
+created=timestamp
+OUT
+  unstub stat
 }

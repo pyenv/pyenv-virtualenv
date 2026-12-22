@@ -74,6 +74,20 @@ get_current_versions() {
   current_versions=($(pyenv-version-name 2>/dev/null))
 }
 
+# The prompt hook deactivates on failure. Leave an external virtualenv alone
+# before looking up a local Python version that may not be installed.
+if [ -n "${VIRTUAL_ENV}" ]; then
+  if [[ -z $PYENV_VIRTUAL_ENV || $PYENV_VIRTUAL_ENV != "$VIRTUAL_ENV" ]]; then
+    if [ -z "${FORCE}" ]; then
+      if [ -z "${QUIET}" ]; then
+        echo "pyenv-virtualenv: virtualenv \`${VIRTUAL_ENV}' is already activated" 1>&2
+      fi
+      echo "true"
+      exit 0
+    fi
+  fi
+fi
+
 no_shell=
 versions=("$@")
 current_versions=()
@@ -90,19 +104,6 @@ if [ -z "${PYENV_VIRTUALENV_INIT}" ]; then
 fi
 
 venv="${versions}"
-
-if [ -n "${VIRTUAL_ENV}" ]; then
-  # exit as success if a non-pyenv virtualenv is active
-  if [[ -z $PYENV_VIRTUAL_ENV || $PYENV_VIRTUAL_ENV != "$VIRTUAL_ENV" ]]; then
-    if [ -z "${FORCE}" ]; then
-      if [ -z "${QUIET}" ]; then
-        echo "pyenv-virtualenv: virtualenv \`${VIRTUAL_ENV}' is already activated" 1>&2
-      fi
-      echo "true"
-      exit 0
-    fi
-  fi
-fi
 
 if ! pyenv-virtualenv-prefix "${venv}" 1>/dev/null 2>&1; then
   # fallback to virtualenv of current version

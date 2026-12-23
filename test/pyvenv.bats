@@ -45,6 +45,35 @@ OUT
   teardown_m_venv "3.5.1"
 }
 
+@test "python3-config finds the headers of the base Python" {
+  export PYENV_VERSION="3.12.11"
+  setup_m_venv "$PYENV_VERSION"
+  stub_pyenv
+  stub pyenv-prefix " : echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-virtualenv-prefix " : false"
+  stub pyenv-exec "python -m venv --help : true"
+  stub pyenv-exec 'python -m venv --without-pip * : mkdir -p "$5/bin"'
+
+  local base="${PYENV_ROOT}/versions/${PYENV_VERSION}"
+  create_executable "$PYENV_VERSION" python3-config
+  # Like CPython, locate the include directory relative to the invoked script.
+  cat > "$base/bin/python3-config" <<'EOF'
+#!/bin/sh
+[ "$1" = --includes ] || exit 1
+echo "-I${0%/bin/*}/include/python3.12"
+EOF
+
+  run pyenv-virtualenv --without-pip venv
+  assert_success
+  run "$base/envs/venv/bin/python3-config" --includes
+  assert_success "-I$base/include/python3.12"
+
+  unstub_pyenv
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-exec
+  teardown_m_venv "$PYENV_VERSION"
+}
+
 @test "not use venv if virtualenv is available" {
   export PYENV_VERSION="3.5.1"
   setup_m_venv "3.5.1"

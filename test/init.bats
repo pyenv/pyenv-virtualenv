@@ -54,7 +54,18 @@ echo "\${paths[*]}"')";
 export PATH="${TMP}/pyenv/plugins/pyenv-virtualenv/shims:\${PATH}";
 export PYENV_VIRTUALENV_INIT=1;
   _pyenv_vh_mtimes() {
-    _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
+    local _pvh_file _pvh_content
+    _mtimes=
+    for _pvh_file in "\${_PYENV_VH_PATHS[@]}"; do
+      if [ -f "\${_pvh_file}" ] && [ -r "\${_pvh_file}" ]; then
+        # \`read' returns 1 at the end of the file
+        IFS= read -r -d '' _pvh_content < "\${_pvh_file}" || true
+        _mtimes+="\${#_pvh_content}:\${_pvh_content}"
+        [ -e "\${PYENV_ROOT:-\${HOME}/.pyenv}/versions/\${_pvh_content%%[[:space:]]*}" ] || _mtimes+="!"
+      else
+        _mtimes+="-"
+      fi
+    done
   }
 _pyenv_virtualenv_hook() {
   local ret=\$?
@@ -320,7 +331,7 @@ touch ../.python-version
 prompt "version file created in parent"
 mv ../.python-version .
 prompt "version file moved"
-touch -t 200001010000 .python-version
+echo 3.14.0 > .python-version
 prompt "version file changed"
 rm .python-version
 prompt "version file deleted"
@@ -335,5 +346,46 @@ version file created in parent
 version file moved
 version file changed
 version file deleted
+OUT
+}
+
+@test "bash prompt hook compares version files without launching stat" {
+  create_path_executable pyenv <<SH
+#!/bin/sh
+[ "\$1" != "sh-activate" ] || echo "activate"
+SH
+  pyenv-virtualenv-init - bash > "${TMP}/init.bash"
+  # Record only stat calls made at prompt time, after initialization
+  create_path_executable stat <<SH
+#!/bin/sh
+: > "\$TMP/stat.called"
+exec "$(command -v stat)" "\$@"
+SH
+  cat > "${TMP}/hook.bash" <<"SH"
+source "${TMP}/init.bash"
+activate() { echo "$step"; }
+prompt() { step="$1"; _pyenv_virtualenv_hook; }
+cd "${TMP}"
+echo venv1 > .python-version
+touch -t 200001010000 .python-version
+prompt "first prompt"
+prompt "unchanged"
+echo venv2 > .python-version
+touch -t 200001010000 .python-version
+prompt "same mtime"
+echo venv2 > .python-version
+prompt "same contents"
+mkdir -p "${PYENV_ROOT}/versions/venv2"
+prompt "version created"
+SH
+
+  PYENV_ROOT="${TMP}/root" PYENV_VERSION= run bash -e "${TMP}/hook.bash"
+
+  assert_success
+  assert [ ! -e "${TMP}/stat.called" ]
+  assert_output <<OUT
+first prompt
+same mtime
+version created
 OUT
 }

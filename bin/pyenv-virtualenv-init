@@ -235,16 +235,31 @@ if zmodload -F zsh/stat b:zstat 2>/dev/null; then
     _mtimes="\${(j: :)_m}"
   }
 else
-EOS
-    fi
-  cat <<EOS
   _pyenv_vh_mtimes() {
     _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
   }
-EOS
-    if [[ $shell == "zsh" ]]; then
-      cat <<EOS
 fi
+EOS
+    else
+    # Bash has no builtin to get an mtime, so compare the files' contents instead:
+    # `read' is a builtin, so this doesn't launch any processes.
+    # Lengths keep the entries apart; `-' stands for a missing file
+    # and `!' for a version that isn't installed, as it may be created later.
+      cat <<'EOS'
+  _pyenv_vh_mtimes() {
+    local _pvh_file _pvh_content
+    _mtimes=
+    for _pvh_file in "${_PYENV_VH_PATHS[@]}"; do
+      if [ -f "${_pvh_file}" ] && [ -r "${_pvh_file}" ]; then
+        # `read' returns 1 at the end of the file
+        IFS= read -r -d '' _pvh_content < "${_pvh_file}" || true
+        _mtimes+="${#_pvh_content}:${_pvh_content}"
+        [ -e "${PYENV_ROOT:-${HOME}/.pyenv}/versions/${_pvh_content%%[[:space:]]*}" ] || _mtimes+="!"
+      else
+        _mtimes+="-"
+      fi
+    done
+  }
 EOS
     fi
   fi

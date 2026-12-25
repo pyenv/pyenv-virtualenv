@@ -30,6 +30,17 @@ run_hook() {
   assert_success "${PYENV_ROOT}/versions/venv/bin:${PYENV_ROOT}/versions/3.5.1/bin:${PATH}"
 }
 
+@test "put the virtualenv before the source version regardless of spacing in pyvenv.cfg" {
+  cat > "${PYENV_ROOT}/versions/venv/pyvenv.cfg" <<EOS
+home=${PYENV_ROOT}/versions/3.5.1/bin
+ include-system-site-packages  =  True
+EOS
+
+  run_hook "venv" "${PYENV_ROOT}/versions/3.5.1/bin/tool"
+
+  assert_success "${PYENV_ROOT}/versions/venv/bin:${PYENV_ROOT}/versions/3.5.1/bin:${PATH}"
+}
+
 @test "keep PATH for a command of the virtualenv itself" {
   run_hook "venv" "${PYENV_ROOT}/versions/venv/bin/tool"
 
@@ -37,11 +48,13 @@ run_hook() {
 }
 
 @test "keep PATH if the virtualenv does not include system site packages" {
-  configure_venv "false"
+  for value in false true-ish; do
+    configure_venv "$value"
 
-  run_hook "venv" "${PYENV_ROOT}/versions/3.5.1/bin/tool"
+    run_hook "venv" "${PYENV_ROOT}/versions/3.5.1/bin/tool"
 
-  assert_success "${PYENV_ROOT}/versions/3.5.1/bin:${PATH}"
+    assert_success "${PYENV_ROOT}/versions/3.5.1/bin:${PATH}"
+  done
 }
 
 @test "keep PATH for a command of a version other than the source version" {

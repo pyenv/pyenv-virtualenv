@@ -231,8 +231,8 @@ bash|zsh )
 if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   _pyenv_vh_mtimes() {
     local -a _m
-    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null || true
-    _mtimes="\${(j: :)_m}"
+    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS[@]}(N) 2>/dev/null || true
+    _mtimes="\${_m[*]-}"
   }
 else
 EOS
@@ -322,8 +322,8 @@ EOS
 zsh )
   cat <<EOS
 typeset -g -a precmd_functions
-if [[ -z \$precmd_functions[(r)_pyenv_virtualenv_hook] ]]; then
-  precmd_functions=(_pyenv_virtualenv_hook \$precmd_functions);
+if [[ -z "\${(M)precmd_functions[@]:#_pyenv_virtualenv_hook}" ]]; then
+  precmd_functions=(_pyenv_virtualenv_hook "\${precmd_functions[@]}");
 fi
 EOS
   ;;

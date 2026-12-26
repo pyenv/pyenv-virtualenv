@@ -56,10 +56,12 @@ export PYENV_VIRTUALENV_INIT=1;
   _pyenv_vh_mtimes() {
     _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
   }
+_PYENV_VH_RESTORE_PROMPT=--restore-prompt
 _pyenv_virtualenv_hook() {
   local ret=\$?
   local _mtimes
-  if [ "\${PYENV_VERSION-}" = "\${_PYENV_VH_VERSION-}" ] \\
+  if [ -z "\${_PYENV_VH_RESTORE_PROMPT-}" ] \\
+    && [ "\${PYENV_VERSION-}" = "\${_PYENV_VH_VERSION-}" ] \\
     && [ "\${VIRTUAL_ENV-}" = "\${_PYENV_VH_VENV-}" ]; then
     if [ -n "\${PYENV_VERSION-}" ]; then
       return \$ret
@@ -72,10 +74,11 @@ _pyenv_virtualenv_hook() {
     fi
   fi
   if [ -n "\${VIRTUAL_ENV-}" ]; then
-    eval "\$(pyenv sh-activate --quiet || pyenv sh-deactivate --quiet || true)" || true
+    eval "\$(pyenv sh-activate --quiet \${_PYENV_VH_RESTORE_PROMPT-} || pyenv sh-deactivate --quiet || true)" || true
   else
     eval "\$(pyenv sh-activate --quiet || true)" || true
   fi
+  unset _PYENV_VH_RESTORE_PROMPT
   _PYENV_VH_PWD="\${PWD}"
   _PYENV_VH_VERSION="\${PYENV_VERSION-}"
   _PYENV_VH_VENV="\${VIRTUAL_ENV-}"
@@ -127,9 +130,11 @@ begin
     end
   end
 end
+set -g _PYENV_VH_RESTORE_PROMPT --restore-prompt
 function _pyenv_virtualenv_hook --on-event fish_prompt;
   set -l ret \$status
-  if test "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
+  if test -z "\$_PYENV_VH_RESTORE_PROMPT" \\
+    -a "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
     -a "\$VIRTUAL_ENV" = "\$_PYENV_VH_VENV"
     if test -n "\$PYENV_VERSION"
       return \$ret
@@ -142,10 +147,11 @@ function _pyenv_virtualenv_hook --on-event fish_prompt;
     end
   end
   if [ -n "\$VIRTUAL_ENV" ]
-    pyenv activate --quiet; or pyenv deactivate --quiet; or true
+    pyenv activate --quiet \$_PYENV_VH_RESTORE_PROMPT; or pyenv deactivate --quiet; or true
   else
     pyenv activate --quiet; or true
   end
+  set -e _PYENV_VH_RESTORE_PROMPT
   set -g _PYENV_VH_PWD "\$PWD"
   set -g _PYENV_VH_VERSION "\$PYENV_VERSION"
   set -g _PYENV_VH_VENV "\$VIRTUAL_ENV"
@@ -240,10 +246,12 @@ else
     _mtimes="\$(command stat ${_stat_fmt} "\${_PYENV_VH_PATHS[@]}" 2>/dev/null)" || true
   }
 fi
+_PYENV_VH_RESTORE_PROMPT=--restore-prompt
 _pyenv_virtualenv_hook() {
   local ret=\$?
   local _mtimes
-  if [ "\${PYENV_VERSION-}" = "\${_PYENV_VH_VERSION-}" ] \\
+  if [ -z "\${_PYENV_VH_RESTORE_PROMPT-}" ] \\
+    && [ "\${PYENV_VERSION-}" = "\${_PYENV_VH_VERSION-}" ] \\
     && [ "\${VIRTUAL_ENV-}" = "\${_PYENV_VH_VENV-}" ]; then
     if [ -n "\${PYENV_VERSION-}" ]; then
       return \$ret
@@ -256,10 +264,11 @@ _pyenv_virtualenv_hook() {
     fi
   fi
   if [ -n "\${VIRTUAL_ENV-}" ]; then
-    eval "\$(pyenv sh-activate --quiet || pyenv sh-deactivate --quiet || true)" || true
+    eval "\$(pyenv sh-activate --quiet \${_PYENV_VH_RESTORE_PROMPT-} || pyenv sh-deactivate --quiet || true)" || true
   else
     eval "\$(pyenv sh-activate --quiet || true)" || true
   fi
+  unset _PYENV_VH_RESTORE_PROMPT
   _PYENV_VH_PWD="\${PWD}"
   _PYENV_VH_VERSION="\${PYENV_VERSION-}"
   _PYENV_VH_VENV="\${VIRTUAL_ENV-}"
@@ -335,5 +344,72 @@ version file created in parent
 version file moved
 version file changed
 version file deleted
+OUT
+}
+
+@test "prompt hook restores the prompt once after each init if a virtualenv is active" {
+  create_path_executable pyenv <<'SH'
+#!/bin/sh
+[ "$1" != "sh-activate" ] || echo "echo '$step:$*'"
+SH
+  cat > "${TMP}/hook.sh" <<"SH"
+prompt() { export step="$1"; _pyenv_virtualenv_hook; }
+cd "${TMP}"
+eval "$init"
+prompt "first prompt"
+prompt "unchanged"
+eval "$init"
+prompt "init again"
+prompt "unchanged"
+touch .python-version
+prompt "version file created"
+SH
+
+  for shell in bash zsh; do
+    command -v "$shell" >/dev/null || continue
+    init="$(pyenv-virtualenv-init - "$shell")" PYENV_ROOT="${TMP}/root" PYENV_VERSION= \
+      VIRTUAL_ENV="${TMP}/venv" run "$shell" -e "${TMP}/hook.sh"
+
+    assert_success
+    assert_output <<OUT
+first prompt:sh-activate --quiet --restore-prompt
+init again:sh-activate --quiet --restore-prompt
+version file created:sh-activate --quiet
+OUT
+    rm "${TMP}/.python-version"
+  done
+}
+
+@test "prompt hook restores the prompt once after each init if a virtualenv is active (fish)" {
+  fish --no-config -c true 2>/dev/null || skip "fish --no-config not available"
+
+  create_path_executable pyenv <<'SH'
+#!/bin/sh
+[ "$1" != activate ] || echo "$step:$*"
+SH
+  pyenv-virtualenv-init - fish > "${TMP}/init.fish"
+  cat > "${TMP}/hook.fish" <<'FISH'
+function prompt
+  set -gx step $argv[1]
+  _pyenv_virtualenv_hook
+end
+cd "$TMP"
+source init.fish
+prompt "first prompt"
+prompt "unchanged"
+source init.fish
+prompt "init again"
+prompt "unchanged"
+touch .python-version
+prompt "version file created"
+FISH
+
+  PYENV_ROOT="${TMP}/root" PYENV_VERSION= VIRTUAL_ENV="${TMP}/venv" run fish --no-config "${TMP}/hook.fish"
+
+  assert_success
+  assert_output <<OUT
+first prompt:activate --quiet --restore-prompt
+init again:activate --quiet --restore-prompt
+version file created:activate --quiet
 OUT
 }

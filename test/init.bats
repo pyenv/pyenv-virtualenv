@@ -232,8 +232,8 @@ export PYENV_VIRTUALENV_INIT=1;
 if zmodload -F zsh/stat b:zstat 2>/dev/null; then
   _pyenv_vh_mtimes() {
     local -a _m
-    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS}(N) 2>/dev/null || true
-    _mtimes="\${(j: :)_m}"
+    builtin zstat -n -A _m +mtime -- \${^_PYENV_VH_PATHS[@]}(N) 2>/dev/null || true
+    _mtimes="\${_m[*]-}"
   }
 else
   _pyenv_vh_mtimes() {
@@ -283,10 +283,48 @@ _pyenv_virtualenv_hook() {
   return \$ret
 };
 typeset -g -a precmd_functions
-if [[ -z \$precmd_functions[(r)_pyenv_virtualenv_hook] ]]; then
-  precmd_functions=(_pyenv_virtualenv_hook \$precmd_functions);
+if [[ -z "\${(M)precmd_functions[@]:#_pyenv_virtualenv_hook}" ]]; then
+  precmd_functions=(_pyenv_virtualenv_hook "\${precmd_functions[@]}");
 fi
 EOS
+}
+
+@test "zsh prompt hook works with nounset and ksh_arrays" {
+  command -v zsh >/dev/null || skip "zsh not available"
+
+  create_path_executable pyenv <<'SH'
+#!/bin/sh
+[ "$1" != "sh-activate" ] || echo 'echo "$step"'
+SH
+  mkdir -p "${TMP}/project/src"
+  cat > "${TMP}/hook.zsh" <<'ZSH'
+setopt ${=OPTIONS}
+[[ -z "$EXISTING" ]] || precmd_functions=(${=EXISTING})
+init="$(pyenv-virtualenv-init - zsh)"
+eval "$init"
+eval "$init"
+echo "${precmd_functions[@]}"
+prompt() { step="$1"; _pyenv_virtualenv_hook; }
+cd "${TMP}/project/src"
+prompt "first prompt"
+prompt "unchanged"
+touch ../.python-version
+prompt "version file created in parent"
+ZSH
+
+  for options in nounset ksh_arrays "nounset ksh_arrays"; do
+    for existing in "" "first_hook second_hook"; do
+      OPTIONS="$options" EXISTING="$existing" PYENV_ROOT="${TMP}/root" PYENV_VERSION= run zsh -f "${TMP}/hook.zsh"
+
+      assert_success
+      assert_output <<OUT
+_pyenv_virtualenv_hook${existing:+ $existing}
+first prompt
+version file created in parent
+OUT
+      rm "${TMP}/project/.python-version"
+    done
+  done
 }
 
 @test "outputs other shells syntax" {

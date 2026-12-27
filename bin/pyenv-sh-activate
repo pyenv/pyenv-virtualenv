@@ -36,6 +36,13 @@ after_activate() {
   after_hooks["${#after_hooks[@]}"]="$hook"
 }
 
+# Same as `cat` for a heredoc but doesn't launch a process
+print_code() {
+  local code
+  IFS= read -r -d '' code || true
+  printf '%s' "$code"
+}
+
 # Load plugin hooks.
 OLDIFS="$IFS"
 IFS=$'\n' scripts=(`pyenv-hooks activate`)
@@ -169,13 +176,13 @@ if [ -z "$no_shell" ]; then
   IFS=:
   case "$shell" in
   fish )
-    cat <<EOS
+    print_code <<EOS
 set -gx PYENV_VERSION "${versions[*]}";
 set -gx PYENV_ACTIVATE_SHELL 1;
 EOS
     ;;
   * )
-    cat <<EOS
+    print_code <<EOS
 export PYENV_VERSION="${versions[*]}";
 export PYENV_ACTIVATE_SHELL=1;
 EOS
@@ -187,13 +194,13 @@ fi
 # virtualenv/venv
 case "${shell}" in
 fish )
-  cat <<EOS
+  print_code <<EOS
 set -gx PYENV_VIRTUAL_ENV "${prefix}";
 set -gx VIRTUAL_ENV "${prefix}";
 EOS
   ;;
 * )
-  cat <<EOS
+  print_code <<EOS
 export PYENV_VIRTUAL_ENV="${prefix}";
 export VIRTUAL_ENV="${prefix}";
 EOS
@@ -221,13 +228,13 @@ fi
 if [ -n "${PYTHONHOME}" ]; then
   case "${shell}" in
   fish )
-    cat <<EOS
+    print_code <<EOS
 set -gx _OLD_VIRTUAL_PYTHONHOME "${PYTHONHOME}";
 set -e PYTHONHOME;
 EOS
     ;;
   * )
-    cat <<EOS
+    print_code <<EOS
 export _OLD_VIRTUAL_PYTHONHOME="${PYTHONHOME}";
 unset PYTHONHOME;
 EOS
@@ -248,7 +255,7 @@ if [ -z "${PYENV_VIRTUALENV_DISABLE_PROMPT}" ]; then
   fish )
     # Single-quote the prompt so that fish prints it literally
     fish_prompt_prefix="'$(printf '%s ' "${PYENV_VIRTUALENV_PROMPT}" | sed -e "s/[\\\\']/\\\\&/g")'"
-    cat <<EOS
+    print_code <<EOS
 functions -e _pyenv_old_prompt              # remove old prompt function if exists. 
                                             # since everything is in memory, it's safe to
                                             # remove it.
@@ -264,7 +271,7 @@ end
 EOS
     ;;
   * )
-    cat <<EOS
+    print_code <<EOS
 export _OLD_VIRTUAL_PS1="\${PS1:-}";
 export PS1="${PYENV_VIRTUALENV_PROMPT} \${PS1:-}";
 EOS

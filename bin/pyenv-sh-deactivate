@@ -31,6 +31,13 @@ after_deactivate() {
   after_hooks["${#after_hooks[@]}"]="$hook"
 }
 
+# Same as `cat` for a heredoc but doesn't launch a process
+print_code() {
+  local code
+  IFS= read -r -d '' code || true
+  printf '%s' "$code"
+}
+
 # Load plugin hooks.
 OLDIFS="$IFS"
 IFS=$'\n' scripts=(`pyenv-hooks deactivate`)
@@ -66,7 +73,8 @@ if [ -z "${VIRTUAL_ENV}" ]; then
   fi
 fi
 
-shell="$(basename "${PYENV_SHELL:-$SHELL}")"
+shell="${PYENV_SHELL:-$SHELL}"
+shell="${shell##*/}"
 prefix="${VIRTUAL_ENV}"
 
 if [[ "${prefix%/*/envs/*}" == "${PYENV_ROOT}/versions" ]]; then
@@ -108,13 +116,13 @@ if [ -n "${PYENV_ACTIVATE_SHELL}" ]; then
   # https://github.com/yyuu/pyenv-virtualenv/issues/61
   case "$shell" in
   fish )
-    cat <<EOS
+    print_code <<EOS
 set -e PYENV_VERSION;
 set -e PYENV_ACTIVATE_SHELL;
 EOS
     ;;
   * )
-    cat <<EOS
+    print_code <<EOS
 unset PYENV_VERSION;
 unset PYENV_ACTIVATE_SHELL;
 EOS
@@ -125,13 +133,13 @@ fi
 # virtualenv/venv
 case "${shell}" in
 fish )
-  cat <<EOS
+  print_code <<EOS
 set -e PYENV_VIRTUAL_ENV;
 set -e VIRTUAL_ENV;
 EOS
   ;;
 * )
-  cat <<EOS
+  print_code <<EOS
 unset PYENV_VIRTUAL_ENV;
 unset VIRTUAL_ENV;
 EOS
@@ -152,7 +160,7 @@ fi
 
 case "${shell}" in
 fish )
-  cat <<EOS
+  print_code <<EOS
 if [ -n "\$_OLD_VIRTUAL_PATH" ];
   set -gx PATH "\$_OLD_VIRTUAL_PATH";
   set -e _OLD_VIRTUAL_PATH;
@@ -160,7 +168,7 @@ end;
 EOS
   ;;
 * )
-  cat <<EOS
+  print_code <<EOS
 if [ -n "\${_OLD_VIRTUAL_PATH:-}" ]; then
   export PATH="\${_OLD_VIRTUAL_PATH}";
   unset _OLD_VIRTUAL_PATH;
@@ -171,7 +179,7 @@ esac
 
 case "${shell}" in
 fish )
-  cat <<EOS
+  print_code <<EOS
 if [ -n "\$_OLD_VIRTUAL_PYTHONHOME" ];
   set -gx PYTHONHOME "\$_OLD_VIRTUAL_PYTHONHOME";
   set -e _OLD_VIRTUAL_PYTHONHOME;
@@ -179,7 +187,7 @@ end;
 EOS
   ;;
 * )
-  cat <<EOS
+  print_code <<EOS
 if [ -n "\${_OLD_VIRTUAL_PYTHONHOME:-}" ]; then
   export PYTHONHOME="\${_OLD_VIRTUAL_PYTHONHOME}";
   unset _OLD_VIRTUAL_PYTHONHOME;
@@ -190,7 +198,7 @@ esac
 
 case "${shell}" in
 fish )
-  cat <<EOS
+  print_code <<EOS
 # check if old prompt function exists
 if functions -q _pyenv_old_prompt
   # remove old prompt function if exists.
@@ -201,7 +209,7 @@ end
 EOS
   ;;
 * )
-  cat <<EOS
+  print_code <<EOS
 if [ -n "\${_OLD_VIRTUAL_PS1:-}" ]; then
   export PS1="\${_OLD_VIRTUAL_PS1}";
   unset _OLD_VIRTUAL_PS1;
@@ -212,14 +220,14 @@ esac
 
 case "${shell}" in
 fish )
-  cat <<EOS
+  print_code <<EOS
 if functions -q deactivate;
   functions -e deactivate;
 end;
 EOS
   ;;
 * )
-  cat <<EOS
+  print_code <<EOS
 if declare -f deactivate 1>/dev/null 2>&1; then
   unset -f deactivate;
 fi;

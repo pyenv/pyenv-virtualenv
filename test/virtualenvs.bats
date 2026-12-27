@@ -59,6 +59,26 @@ OUT
   unstub pyenv-version-origin
 }
 
+@test "list venv prefixes without starting a new Bash for each one" {
+  stub pyenv-version-name ": echo system"
+  create_m_system_venv "system" "first env"
+  create_m_system_venv "system" "second"
+  create_path_executable bash <<SH
+#!$BASH
+if [[ \$1 == */pyenv-virtualenv-prefix ]]; then exit 1; fi
+exec "$BASH" "\$@"
+SH
+
+  run pyenv-virtualenvs
+
+  assert_success
+  assert_output <<OUT
+  first env (created from /usr)
+  second (created from /usr)
+OUT
+  unstub pyenv-version-name
+}
+
 @test "list virtual environments" {
   stub pyenv-version-name ": echo system"
   stub pyenv-virtualenv-prefix "2.7.6/envs/venv27 : echo \"${PYENV_ROOT}/versions/2.7.6\""

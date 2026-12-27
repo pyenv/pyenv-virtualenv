@@ -38,6 +38,17 @@ else
   current_versions=()
 fi
 if [[ -z $bare ]]; then
+  # Each prefix lookup already runs in a command substitution. Run the
+  # bundled Bash script in that subshell instead of starting Bash again.
+  # Keep executing overrides and symlinked commands as before.
+  prefix_command=(pyenv-virtualenv-prefix)
+  prefix_script="${BASH_SOURCE[0]%/*}/pyenv-virtualenv-prefix"
+  if [[ ${BASH_SOURCE[0]} == /* && ! -L ${BASH_SOURCE[0]} &&
+        -f "$prefix_script" && -x "$prefix_script" && ! -L "$prefix_script" &&
+        "$prefix_script" == "$(command -v pyenv-virtualenv-prefix)" ]]; then
+    prefix_command=(source "$prefix_script")
+  fi
+
   hit_prefix="* "
   miss_prefix="  "
   OLDIFS="$IFS"
@@ -74,7 +85,7 @@ print_version() {
   local prefix
   if [[ -L "$path" ]]; then
     version_repr="$version --> $(readlink "$path")"
-  elif prefix="$(pyenv-virtualenv-prefix "$version" 2>/dev/null)"; then
+  elif prefix="$("${prefix_command[@]}" "$version" 2>/dev/null)"; then
     version_repr="$version (created from ${prefix})"
   else
     # `pyenv-virtualenv-prefix` may fail silently if it cannot

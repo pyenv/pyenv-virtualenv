@@ -401,6 +401,15 @@ if [ -n "${COMPAT_VIRTUALENV_PATH}" ]; then
   fi
 fi
 
+# Without a local interpreter, pyenv-exec would probe and run PATH's Python
+# for -m venv, creating an environment under the wrong version.
+if [[ "$VERSION_NAME" != system && -z "$VIRTUALENV_PYTHON" && -z "$PYENV_VIRTUALENV_INSTALL_VIRTUALENV" &&
+      ! -x "$PREFIX/bin/conda" && ! -x "$PREFIX/bin/virtualenv" &&
+      ( ! -f "$PREFIX/bin/python" || ! -x "$PREFIX/bin/python" ) ]]; then
+  echo "pyenv-virtualenv: no executable Python at ${PREFIX}/bin/python" >&2
+  exit 1
+fi
+
 unset HAS_VIRTUALENV
 unset HAS_M_VENV
 unset USE_CONDA

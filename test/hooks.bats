@@ -49,9 +49,8 @@ after_activate 'echo "after"'
 OUT
   export PYENV_VIRTUALENV_INIT=1
 
+  setup_m_venv "venv"
   stub pyenv-version-name "echo venv"
-  stub pyenv-virtualenv-prefix ""
-  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
   stub pyenv-hooks "activate : echo '$HOOK_PATH'/activate.bash"
   stub pyenv-sh-deactivate ""
 
@@ -68,8 +67,6 @@ after
 EOS
 
   unstub pyenv-version-name
-  unstub pyenv-virtualenv-prefix
-  unstub pyenv-prefix
   unstub pyenv-hooks
   unstub pyenv-sh-deactivate
 }

@@ -180,6 +180,21 @@ OUT
   unstub pyenv-version-name
 }
 
+@test "should fail if there is no python in the version" {
+  stub pyenv-version-name "echo foo"
+  create_m_venv "foo" "3.3.6"
+  remove_executable "foo" "python"
+
+  PYENV_VERSION="foo" run pyenv-virtualenv-prefix
+
+  assert_failure
+  assert_output <<OUT
+pyenv-virtualenv: \`python' not found in version \`foo'
+OUT
+
+  unstub pyenv-version-name
+}
+
 @test "should fail if one of the versions is not a virtualenv" {
   stub pyenv-version-name "echo venv33:3.4.4"
   create_virtualenv "venv33" "3.3.6"

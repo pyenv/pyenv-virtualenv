@@ -20,7 +20,7 @@ else
     script_path=${BASH_SOURCE}
 fi
 
-. ${script_path%/*}/../libexec/pyenv-virtualenv-realpath
+. "${script_path%/*}/../libexec/pyenv-virtualenv-prefix.bash"
 
 if [ -z "$PYENV_ROOT" ]; then
   PYENV_ROOT="${HOME}/.pyenv"
@@ -38,75 +38,10 @@ else
 fi
 IFS="$OLDIFS"
 
-append_virtualenv_prefix() {
-  if [ -d "${VIRTUALENV_PREFIX_PATH}" ]; then
-    VIRTUALENV_PREFIX_PATHS=("${VIRTUALENV_PREFIX_PATHS[@]}" "${VIRTUALENV_PREFIX_PATH:-${PYENV_PREFIX_PATH}}")
-  else
-    echo "pyenv-virtualenv: version \`${version}' is not a virtualenv" 1>&2
-    exit 1
-  fi
-}
-
 VIRTUALENV_PREFIX_PATHS=()
 for version in "${versions[@]}"; do
-  if [ "$version" = "system" ]; then
-    echo "pyenv-virtualenv: version \`${version}' is not a virtualenv" 1>&2
-    exit 1
-  fi
-
-  # In the vast majority of cases, there's a direct match and 
-  # not spawning `pyenv-prefix' saves about half the invocation time
-  # with a signle argument which accumulates when called repeatedly
-  # (e.g. from `pyenv-virtualenvs').
-  # `pyenv-prefix' also does not have hooks to worry about.
-  # XXX: refactor the test into a shared module?
-  PYENV_PREFIX_PATH="${PYENV_ROOT}/versions/${version}"
-  if [[ ! -d "$PYENV_PREFIX_PATH" ]]; then
-    PYENV_PREFIX_PATH="$(pyenv-prefix "${version}")"
-  fi
-
-  if [ -x "${PYENV_PREFIX_PATH}/bin/python" ]; then
-    if [ -f "${PYENV_PREFIX_PATH}/bin/activate" ]; then
-      if [ -f "${PYENV_PREFIX_PATH}/bin/conda" ]; then
-        # conda
-        VIRTUALENV_PREFIX_PATH="${PYENV_PREFIX_PATH}"
-      else
-        if [ -f "${PYENV_ROOT}/versions/${version}/pyvenv.cfg" ]; then
-          # venv
-          virtualenv_binpath="$(cut -b 1-1024 "${PYENV_ROOT}/versions/${version}/pyvenv.cfg" | sed -n '/^ *home *= */s///p' || true)"
-          VIRTUALENV_PREFIX_PATH="${virtualenv_binpath%/bin}"
-        else
-          # virtualenv
-          if [ -d "${PYENV_ROOT}/versions/${version}/Lib" ]; then
-            # jython
-            virtualenv_libpath="${PYENV_ROOT}/versions/${version}/Lib"
-          else
-            if [ -d "${PYENV_ROOT}/versions/${version}/lib-python" ]; then
-              # pypy
-              virtualenv_libpath="${PYENV_ROOT}/versions/${version}/lib-python"
-            else
-              virtualenv_libpath="${PYENV_ROOT}/versions/${version}/lib"
-            fi
-          fi
-          virtualenv_orig_prefix="$(find "${virtualenv_libpath}/" -maxdepth 2 -type f -and -name "orig-prefix.txt" 2>/dev/null | head -1)"
-          if [ -f "${virtualenv_orig_prefix}" ]; then
-            VIRTUALENV_PREFIX_PATH="$(cat "${virtualenv_orig_prefix}" 2>/dev/null || true)"
-          fi
-        fi
-      fi
-      append_virtualenv_prefix
-    elif [ -d "${PYENV_PREFIX_PATH}/conda-meta" ]; then
-      # conda
-      VIRTUALENV_PREFIX_PATH="$(realpath "${PYENV_PREFIX_PATH}"/../..)"
-      append_virtualenv_prefix
-    else
-      echo "pyenv-virtualenv: version \`${version}' is not a virtualenv" 1>&2
-      exit 1
-    fi
-  else
-    echo "pyenv-virtualenv: \`python' not found in version \`${version}'" 1>&2
-    exit 1
-  fi
+  find_virtualenv_prefix "$version" || exit 1
+  VIRTUALENV_PREFIX_PATHS=("${VIRTUALENV_PREFIX_PATHS[@]}" "${VIRTUALENV_PREFIX_PATH}")
 done
 
 OLDIFS="$IFS"

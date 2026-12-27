@@ -209,6 +209,7 @@ setup_m_venv() {
   create_executable "$1" "python"
   create_executable "$1" "activate"
   remove_executable "$1" "conda"
+  echo "home = ${PYENV_ROOT}/versions/$1/bin" > "${PYENV_ROOT}/versions/$1/pyvenv.cfg"
 }
 
 teardown_m_venv() {

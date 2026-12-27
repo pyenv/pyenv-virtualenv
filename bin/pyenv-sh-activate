@@ -104,11 +104,18 @@ if [ -n "${VIRTUAL_ENV}" ]; then
   fi
 fi
 
-if ! pyenv-virtualenv-prefix "${venv}" 1>/dev/null 2>&1; then
+# `libexec' is not linked if the scripts are symlinked, e.g. in Homebrew
+script_path="${BASH_SOURCE}"
+if [ -L "${script_path}" ]; then
+  script_path="$("$(type -P greadlink || type -P readlink)" -f "${script_path}")"
+fi
+. "${script_path%/*}/../libexec/pyenv-virtualenv-prefix.bash"
+
+if ! find_virtualenv_prefix "${venv}" 2>/dev/null; then
   # fallback to virtualenv of current version
   [ -n "${current_versions}" ] || get_current_versions
   new_venv="${current_versions%/envs/*}/envs/${venv}"
-  if [ -d "${PYENV_ROOT}/versions/${new_venv}" ] && pyenv-virtualenv-prefix "${new_venv}" 1>/dev/null 2>&1; then
+  if [ -d "${PYENV_ROOT}/versions/${new_venv}" ] && find_virtualenv_prefix "${new_venv}" 2>/dev/null; then
     venv="${new_venv}"
     versions[0]="${new_venv}"
   else
@@ -119,12 +126,13 @@ if ! pyenv-virtualenv-prefix "${venv}" 1>/dev/null 2>&1; then
     exit 1
   fi
 fi
+prefix="${PYENV_PREFIX_PATH}"
 
 # exit as error if there are multiple virtualenvs
 # https://github.com/yyuu/pyenv-virtualenv/issues/105
 for version in "${versions[@]}"; do
   if [[ "${version}" != "${venv}" ]]; then
-    if pyenv-virtualenv-prefix "${version}" 1>/dev/null 2>&1; then
+    if find_virtualenv_prefix "${version}" 2>/dev/null; then
       if [ -z "${QUIET}" ]; then
         echo "pyenv-virtualenv: cannot activate multiple versions at once: ${versions[@]}" 1>&2
       fi
@@ -135,7 +143,6 @@ for version in "${versions[@]}"; do
 done
 
 shell="${PYENV_SHELL:-${SHELL##*/}}"
-prefix="$(pyenv-prefix "${venv}")"
 
 # Keep the pyenv version path as-is for VIRTUAL_ENV. pyenv-virtualenv installs a
 # symlink at $PYENV_ROOT/versions/<name> pointing at .../envs/<name>; shims put

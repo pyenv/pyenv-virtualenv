@@ -17,6 +17,7 @@ load test_helper
   assert [ -x bin/pyenv-virtualenv-init ]
   assert [ -x bin/pyenv-virtualenv-prefix ]
   assert [ -x bin/pyenv-virtualenvs ]
+  assert [ -e libexec/pyenv-virtualenv-prefix.bash ]
 }
 
 @test "overwrites old installation" {

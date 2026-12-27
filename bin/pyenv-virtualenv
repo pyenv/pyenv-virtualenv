@@ -625,9 +625,14 @@ fi
 (
   shopt -s nullglob
   for extra_binary in "$PREFIX"/bin/python*-config; do
-    extra_binary_linkname="$VIRTUALENV_PATH/bin/$(basename $extra_binary)"
-    [[ -e "$extra_binary_linkname" ]] || \
-        ln -s "$extra_binary" "$extra_binary_linkname"
+    [[ -f "$extra_binary" && -x "$extra_binary" ]] || continue
+    config="$VIRTUALENV_PATH/bin/${extra_binary##*/}"
+    [[ -e "$config" || -L "$config" ]] && continue
+
+    # CPython's python*-config locates headers and libraries relative to $0.
+    # A symlink would make it look inside the virtualenv instead of the base Python.
+    printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$extra_binary" > "$config"
+    chmod +x "$config"
   done
 )
 

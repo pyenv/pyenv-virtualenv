@@ -581,6 +581,20 @@ true
 EOS
 }
 
+@test "prompt activation keeps a 3rd-party virtualenv when the local version is missing" {
+  export PYENV_VIRTUALENV_INIT=1
+  export VIRTUAL_ENV="${TMP}/venv-3rd-party"
+  unset PYENV_VIRTUAL_ENV
+  create_path_executable pyenv-version-name <<'SH'
+#!/usr/bin/env bash
+exit 1
+SH
+
+  PYENV_SHELL="bash" run pyenv-sh-activate --quiet
+
+  assert_success "true"
+}
+
 @test "do nothing if a 3rd-party virtualenv is active over ours" {
   export PYENV_VIRTUALENV_INIT=1
   export VIRTUAL_ENV="${TMP}/venv-3rd-party"

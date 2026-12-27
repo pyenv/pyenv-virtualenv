@@ -134,6 +134,10 @@ esac
 # The hook watches version files, including nonexistent ones, rather than their directories
 # because a directory's mtime changes whenever any file is created or deleted there.
 # `stat' fails for nonexistent files, this must not exit a shell with `set -e'.
+#
+# _PYENV_VH_RESTORE_PROMPT makes the first run after init add the virtualenv back to the prompt
+# if the startup files have reset it. This can't be done in init because they may still do that
+# after it. The variable is not exported so child shells don't inherit it.
 case "$shell" in
 fish )
   if [ -z "$_has_version_hooks" ]; then
@@ -158,13 +162,15 @@ end
 EOS
   fi
   cat <<EOS
+set -g _PYENV_VH_RESTORE_PROMPT --restore-prompt
 function _pyenv_virtualenv_hook --on-event fish_prompt;
   set -l ret \$status
 EOS
 
   if [ -z "$_has_version_hooks" ]; then
     cat <<EOS
-  if test "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
+  if test -z "\$_PYENV_VH_RESTORE_PROMPT" \\
+    -a "\$PYENV_VERSION" = "\$_PYENV_VH_VERSION" \\
     -a "\$VIRTUAL_ENV" = "\$_PYENV_VH_VENV"
     if test -n "\$PYENV_VERSION"
       return \$ret
@@ -181,10 +187,11 @@ EOS
 
   cat <<EOS
   if [ -n "\$VIRTUAL_ENV" ]
-    pyenv activate --quiet; or pyenv deactivate --quiet; or true
+    pyenv activate --quiet \$_PYENV_VH_RESTORE_PROMPT; or pyenv deactivate --quiet; or true
   else
     pyenv activate --quiet; or true
   end
+  set -e _PYENV_VH_RESTORE_PROMPT
 EOS
 
   if [ -z "$_has_version_hooks" ]; then
@@ -250,13 +257,15 @@ EOS
   fi
 
   cat <<'EOS'
+_PYENV_VH_RESTORE_PROMPT=--restore-prompt
 _pyenv_virtualenv_hook() {
   local ret=$?
   local _mtimes
 EOS
   if [ -z "$_has_version_hooks" ]; then
     cat <<'EOS'
-  if [ "${PYENV_VERSION-}" = "${_PYENV_VH_VERSION-}" ] \
+  if [ -z "${_PYENV_VH_RESTORE_PROMPT-}" ] \
+    && [ "${PYENV_VERSION-}" = "${_PYENV_VH_VERSION-}" ] \
     && [ "${VIRTUAL_ENV-}" = "${_PYENV_VH_VENV-}" ]; then
     if [ -n "${PYENV_VERSION-}" ]; then
       return $ret
@@ -273,10 +282,11 @@ EOS
 
   cat <<'EOS'
   if [ -n "${VIRTUAL_ENV-}" ]; then
-    eval "$(pyenv sh-activate --quiet || pyenv sh-deactivate --quiet || true)" || true
+    eval "$(pyenv sh-activate --quiet ${_PYENV_VH_RESTORE_PROMPT-} || pyenv sh-deactivate --quiet || true)" || true
   else
     eval "$(pyenv sh-activate --quiet || true)" || true
   fi
+  unset _PYENV_VH_RESTORE_PROMPT
 EOS
 
   if [ -z "$_has_version_hooks" ]; then

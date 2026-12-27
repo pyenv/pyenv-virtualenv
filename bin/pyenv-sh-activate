@@ -20,6 +20,7 @@ fi
 
 unset FORCE
 unset QUIET
+unset RESTORE_PROMPT
 
 # Define `before_activate` and `after_activate` functions that allow
 # plugin hooks to register a string of code for execution before or
@@ -55,6 +56,10 @@ while [ $# -gt 0 ]; do
   "-q" | "--quiet" )
     QUIET=1
     ;;
+  "--restore-prompt" )
+    # Used by the shell hook, see `print_restore_prompt' below
+    RESTORE_PROMPT=1
+    ;;
   "--unset" )
     exec pyenv-sh-deactivate
     ;;
@@ -72,6 +77,75 @@ done
 get_current_versions() {
   local IFS=:
   current_versions=($(pyenv-version-name 2>/dev/null))
+}
+
+# Fails if the prompt should not be changed
+init_prompt() {
+  PYENV_VIRTUALENV_DISABLE_PROMPT="${PYENV_VIRTUALENV_DISABLE_PROMPT:-${PYENV_VIRTUAL_ENV_DISABLE_PROMPT}}"
+  PYENV_VIRTUALENV_DISABLE_PROMPT="${PYENV_VIRTUALENV_DISABLE_PROMPT:-${VIRTUAL_ENV_DISABLE_PROMPT}}"
+  [ -z "${PYENV_VIRTUALENV_DISABLE_PROMPT}" ] || return 1
+
+  if [ -z "${PYENV_VIRTUALENV_PROMPT}" ]; then
+    PYENV_VIRTUALENV_PROMPT="(${venv})"
+  else
+    PYENV_VIRTUALENV_PROMPT="${PYENV_VIRTUALENV_PROMPT/\{venv\}/${venv}}"
+  fi
+}
+
+print_prompt() {
+  case "${shell}" in
+  fish )
+    # Single-quote the prompt so that fish prints it literally
+    fish_prompt_prefix="'$(printf '%s ' "${PYENV_VIRTUALENV_PROMPT}" | sed -e "s/[\\\\']/\\\\&/g")'"
+    cat <<EOS
+functions -e _pyenv_old_prompt              # remove old prompt function if exists. 
+                                            # since everything is in memory, it's safe to
+                                            # remove it.
+functions -c fish_prompt _pyenv_old_prompt  # backup old prompt function
+
+# from python-venv
+function fish_prompt
+    set -l prompt (_pyenv_old_prompt)       # call old prompt function first since it might 
+                                            # read exit status
+    echo -n ${fish_prompt_prefix}                    # add virtualenv to prompt
+    string join -- \n \$prompt              # handle multiline prompts
+end
+EOS
+    ;;
+  * )
+    cat <<EOS
+export _OLD_VIRTUAL_PS1="\${PS1:-}";
+export PS1="${PYENV_VIRTUALENV_PROMPT} \${PS1:-}";
+EOS
+    ;;
+  esac
+}
+
+# A new shell inherits VIRTUAL_ENV but sets its own prompt, and so does a shell that reloads
+# its startup files. Only the shell itself can tell if the prompt still has the virtualenv
+# in it because PS1 is not necessarily exported, so generate code that checks it there.
+print_restore_prompt() {
+  case "${shell}" in
+  fish )
+    cat <<EOS
+if not functions fish_prompt | string match -q '*_pyenv_old_prompt*'
+EOS
+    print_prompt
+    echo "end"
+    ;;
+  * )
+    cat <<EOS
+case "\${PS1:-}" in
+*"${PYENV_VIRTUALENV_PROMPT} "* ) ;;
+* )
+EOS
+    print_prompt
+    cat <<EOS
+;;
+esac;
+EOS
+    ;;
+  esac
 }
 
 no_shell=
@@ -147,6 +221,9 @@ if [[ "${VIRTUAL_ENV}" == "${prefix}" ]]; then
   if [ -z "${FORCE}" ]; then
     if [ -z "${QUIET}" ]; then
       echo "pyenv-virtualenv: version \`${venv}' is already activated" 1>&2
+    fi
+    if [ -n "${RESTORE_PROMPT}" ] && init_prompt; then
+      print_restore_prompt
     fi
     echo "true"
     exit 0
@@ -235,41 +312,8 @@ EOS
   esac
 fi
 
-PYENV_VIRTUALENV_DISABLE_PROMPT="${PYENV_VIRTUALENV_DISABLE_PROMPT:-${PYENV_VIRTUAL_ENV_DISABLE_PROMPT}}"
-PYENV_VIRTUALENV_DISABLE_PROMPT="${PYENV_VIRTUALENV_DISABLE_PROMPT:-${VIRTUAL_ENV_DISABLE_PROMPT}}"
-
-if [ -z "${PYENV_VIRTUALENV_DISABLE_PROMPT}" ]; then
-  if [ -z "${PYENV_VIRTUALENV_PROMPT}" ]; then
-    PYENV_VIRTUALENV_PROMPT="(${venv})"
-  else
-    PYENV_VIRTUALENV_PROMPT="${PYENV_VIRTUALENV_PROMPT/\{venv\}/${venv}}"
-  fi
-  case "${shell}" in
-  fish )
-    # Single-quote the prompt so that fish prints it literally
-    fish_prompt_prefix="'$(printf '%s ' "${PYENV_VIRTUALENV_PROMPT}" | sed -e "s/[\\\\']/\\\\&/g")'"
-    cat <<EOS
-functions -e _pyenv_old_prompt              # remove old prompt function if exists. 
-                                            # since everything is in memory, it's safe to
-                                            # remove it.
-functions -c fish_prompt _pyenv_old_prompt  # backup old prompt function
-
-# from python-venv
-function fish_prompt
-    set -l prompt (_pyenv_old_prompt)       # call old prompt function first since it might 
-                                            # read exit status
-    echo -n ${fish_prompt_prefix}                    # add virtualenv to prompt
-    string join -- \n \$prompt              # handle multiline prompts
-end
-EOS
-    ;;
-  * )
-    cat <<EOS
-export _OLD_VIRTUAL_PS1="\${PS1:-}";
-export PS1="${PYENV_VIRTUALENV_PROMPT} \${PS1:-}";
-EOS
-    ;;
-  esac
+if init_prompt; then
+  print_prompt
 fi
 
 # conda package anaconda/miniconda scripts (#173)

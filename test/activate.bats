@@ -567,6 +567,96 @@ EOS
   unstub pyenv-prefix
 }
 
+@test "add the virtualenv back to the prompt if it is already activated and the prompt was reset" {
+  export PYENV_VIRTUALENV_INIT=1
+  export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/venv"
+  export VIRTUAL_ENV="${PYENV_ROOT}/versions/venv"
+
+  stub pyenv-version-name "echo venv"
+  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
+  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
+
+  PYENV_SHELL="bash" run pyenv-sh-activate --quiet --restore-prompt
+
+  assert_success
+  code="$output"
+
+  # PS1 is not exported here and _OLD_VIRTUAL_PS1 comes from the parent shell
+  cat > "${TMP}/prompt.sh" <<"SH"
+_OLD_VIRTUAL_PS1="parent> "
+PS1="$1"
+eval "$code"
+echo "${PS1}|${_OLD_VIRTUAL_PS1}"
+SH
+  code="$code" run bash "${TMP}/prompt.sh" 'child> '
+  assert_success
+  assert_output "(venv) child> |child> "
+
+  code="$code" run bash "${TMP}/prompt.sh" '[1] (venv) child> '
+  assert_success
+  assert_output "[1] (venv) child> |parent> "
+
+  unstub pyenv-version-name
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-prefix
+}
+
+@test "add the virtualenv back to the prompt if it is already activated and the prompt was reset (fish)" {
+  fish --no-config -c true 2>/dev/null || skip "fish --no-config not available"
+
+  export PYENV_VIRTUALENV_INIT=1
+  export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/venv"
+  export VIRTUAL_ENV="${PYENV_ROOT}/versions/venv"
+
+  stub pyenv-version-name "echo venv"
+  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
+  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
+
+  PYENV_SHELL="fish" run pyenv-sh-activate --quiet --restore-prompt
+
+  assert_success
+  echo "$output" > "${TMP}/restore.fish"
+  cat > "${TMP}/prompt.fish" <<'FISH'
+function fish_prompt
+  echo "child> "
+end
+source "$TMP/restore.fish"
+fish_prompt
+source "$TMP/restore.fish"
+fish_prompt
+true
+FISH
+  run fish --no-config "${TMP}/prompt.fish"
+  assert_success
+  assert_output <<OUT
+(venv) child> 
+(venv) child> 
+OUT
+
+  unstub pyenv-version-name
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-prefix
+}
+
+@test "do not add the virtualenv back to the prompt if changing the prompt is disabled" {
+  export PYENV_VIRTUALENV_INIT=1
+  export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/venv"
+  export VIRTUAL_ENV="${PYENV_ROOT}/versions/venv"
+
+  stub pyenv-version-name "echo venv"
+  stub pyenv-virtualenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
+  stub pyenv-prefix "venv : echo \"${PYENV_ROOT}/versions/venv\""
+
+  PYENV_SHELL="bash" PYENV_VIRTUALENV_DISABLE_PROMPT=1 run pyenv-sh-activate --quiet --restore-prompt
+
+  assert_success
+  assert_output "true"
+
+  unstub pyenv-version-name
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-prefix
+}
+
 @test "do nothing if a 3rd-party virtualenv is active" {
   export PYENV_VIRTUALENV_INIT=1
   export VIRTUAL_ENV="${TMP}/venv-3rd-party"

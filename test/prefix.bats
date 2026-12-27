@@ -124,6 +124,27 @@ OUT
   unstub pyenv-version-name
 }
 
+@test "read home after other settings and preserve spaces and equals signs in the path" {
+  create_m_venv "foo" "base = 3"
+  printf 'version = 3.12.1\n  home\t=\t%s/bin' "${PYENV_ROOT}/versions/base = 3" \
+    > "${PYENV_ROOT}/versions/foo/pyvenv.cfg"
+
+  run pyenv-virtualenv-prefix foo
+
+  assert_success "${PYENV_ROOT}/versions/base = 3"
+}
+
+@test "a missing home does not reuse the previous venv's prefix" {
+  create_m_venv "foo" "3.3.6"
+  create_m_venv "bar" "3.4.4"
+  echo "version = 3.4.4" > "${PYENV_ROOT}/versions/bar/pyvenv.cfg"
+
+  run pyenv-virtualenv-prefix foo bar
+
+  assert_failure
+  assert_output "pyenv-virtualenv: version \`bar' is not a virtualenv"
+}
+
 @test "display prefixes of virtualenv created by venv" {
   stub pyenv-version-name "echo foo:bar"
   create_m_venv "foo" "3.3.6"

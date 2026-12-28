@@ -80,6 +80,33 @@ OUT
   unstub curl
 }
 
+@test "create virtualenv from system" {
+  mkdir -p "${TMP}/usr/bin"
+  stub pyenv-prefix " : echo '${TMP}/usr'"
+  stub pyenv-prefix " : echo '${TMP}/usr'"
+  stub pyenv-hooks "virtualenv : echo"
+  stub pyenv-rehash " : echo rehashed"
+  stub pyenv-exec "python3 -m venv --help : true"
+  stub pyenv-exec "python3 -m venv * : echo PYENV_VERSION=\${PYENV_VERSION} \"\$@\"; mkdir -p \"\$4/bin\""
+  stub pyenv-exec "python -s -m ensurepip : true"
+
+  run pyenv-virtualenv "system" "venv"
+
+  assert_output <<OUT
+PYENV_VERSION=system python3 -m venv ${PYENV_ROOT}/versions/venv
+rehashed
+OUT
+  assert_success
+  assert [ -x "${PYENV_ROOT}/versions/venv/bin/pydoc" ]
+  assert [ ! -L "${PYENV_ROOT}/versions/venv" ]
+  assert [ ! -L "${PYENV_ROOT}/versions/venv/venv" ]
+
+  unstub pyenv-prefix
+  unstub pyenv-hooks
+  unstub pyenv-rehash
+  unstub pyenv-exec
+}
+
 @test "create virtualenv from current version" {
   export PYENV_VERSION="2.7.11"
   stub_pyenv "${PYENV_VERSION}"

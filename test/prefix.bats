@@ -67,6 +67,23 @@ OUT
   unstub pyenv-version-name
 }
 
+@test "display prefix when the plugin directory contains spaces" {
+  local plugin_dir="$TMP/virtualenv plugin"
+  mkdir -p "$plugin_dir/bin" "$plugin_dir/libexec"
+  cp "$BATS_TEST_DIRNAME/../bin/pyenv-virtualenv-prefix" "$plugin_dir/bin/"
+  cp "$BATS_TEST_DIRNAME/../libexec/pyenv-virtualenv-realpath" "$plugin_dir/libexec/"
+  ln -s "$plugin_dir/bin/pyenv-virtualenv-prefix" "$TMP/prefix with spaces"
+  create_m_venv "foo" "3.3.6"
+
+  run bash "$plugin_dir/bin/pyenv-virtualenv-prefix" foo
+  assert_success
+  assert_output "$PYENV_ROOT/versions/3.3.6"
+
+  run bash "$TMP/prefix with spaces" foo
+  assert_success
+  assert_output "$PYENV_ROOT/versions/3.3.6"
+}
+
 @test "display prefix of virtualenv created by virtualenv (pypy)" {
   stub pyenv-version-name "echo foo"
   create_virtualenv_pypy "foo" "pypy-4.0.1"

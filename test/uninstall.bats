@@ -27,7 +27,7 @@ run_uninstall_hook() {
     "3.12.7/envs/venv1 : echo deleted venv1" \
     "3.12.7/envs/venv2 : echo deleted venv2"
 
-  DEFINITION="3.12.7" VERSION_NAME="3.12.7" PREFIX="${PYENV_ROOT}/versions/3.12.7" \
+  FORCE= DEFINITION="3.12.7" VERSION_NAME="3.12.7" PREFIX="${PYENV_ROOT}/versions/3.12.7" \
     run run_uninstall_hook
 
   assert_success
@@ -137,6 +137,38 @@ OUT
   unstub pyenv-virtualenv-delete
 }
 
+@test "uninstall relatively symlinked version whose target path contains /envs/ deletes its virtualenvs" {
+  mkdir -p "${TMP}/external/envs/python314/envs/venv1"
+  ln -s "../../external/envs/python314" "${PYENV_ROOT}/versions/3.14.7"
+
+  stub pyenv-virtualenv-delete \
+    "3.14.7/envs/venv1 : echo deleted venv1"
+
+  FORCE= DEFINITION="3.14.7" VERSION_NAME="3.14.7" PREFIX="${PYENV_ROOT}/versions/3.14.7" \
+    run run_uninstall_hook
+
+  assert_success
+  assert_output "deleted venv1"
+
+  unstub pyenv-virtualenv-delete
+}
+
+@test "uninstall virtualenv by short name parent-relative symlink" {
+  mkdir -p "${PYENV_ROOT}/versions/3.12.7/envs/venv1"
+  ln -s "../versions/3.12.7/envs/venv1" "${PYENV_ROOT}/versions/venv1"
+
+  stub pyenv-virtualenv-delete \
+    "3.12.7/envs/venv1 : echo deleted parent-relative"
+
+  FORCE= DEFINITION="venv1" VERSION_NAME="venv1" PREFIX="${PYENV_ROOT}/versions/venv1" \
+    run run_uninstall_hook
+
+  assert_success
+  assert_output "deleted parent-relative"
+
+  unstub pyenv-virtualenv-delete
+}
+
 @test "uninstall version given as definition path uses VERSION_NAME for its virtualenvs" {
   mkdir -p "${PYENV_ROOT}/versions/3.12.7/envs/venv1"
 
@@ -163,9 +195,23 @@ OUT
     shopt -s nullglob
     DEFINITION="3.12.7" VERSION_NAME="3.12.7" PREFIX="'"${PYENV_ROOT}/versions/3.12.7"'"
     for hook in "${before_hooks[@]}"; do eval "$hook"; done
-    shopt -q nullglob && echo preserved
+    shopt -q nullglob && echo preserved-on
   '
 
   assert_success
-  assert_output "preserved"
+  assert_output "preserved-on"
+
+  run "$BASH" -e -c '
+    export PYENV_ROOT="'"${PYENV_ROOT}"'"
+    before_hooks=()
+    before_uninstall() { before_hooks["${#before_hooks[@]}"]="$1"; }
+    source "'"${BATS_TEST_DIRNAME}/../etc/pyenv.d/uninstall/envs.bash"'"
+    shopt -u nullglob
+    DEFINITION="3.12.7" VERSION_NAME="3.12.7" PREFIX="'"${PYENV_ROOT}/versions/3.12.7"'"
+    for hook in "${before_hooks[@]}"; do eval "$hook"; done
+    ! shopt -q nullglob && echo preserved-off
+  '
+
+  assert_success
+  assert_output "preserved-off"
 }

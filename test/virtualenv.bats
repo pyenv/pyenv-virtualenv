@@ -225,3 +225,56 @@ OUT
   unstub pyenv-exec
   unstub curl
 }
+
+@test "upgrade an existing virtualenv without --force" {
+  export PYENV_VERSION="3.12.11"
+  setup_version "${PYENV_VERSION}"
+  create_executable "${PYENV_VERSION}/envs/venv" "python"
+  ln -s "${PYENV_ROOT}/versions/${PYENV_VERSION}/envs/venv" "${PYENV_ROOT}/versions/venv"
+  stub pyenv-prefix "echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-prefix "echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-hooks "virtualenv : echo"
+  stub pyenv-rehash " : echo rehashed"
+  stub pyenv-virtualenv-prefix " : false"
+  stub pyenv-exec "python -m venv --help : true"
+  stub pyenv-exec "python -m venv * : echo PYENV_VERSION=\${PYENV_VERSION} \"\$@\""
+  stub pyenv-exec "python -s -m ensurepip : true"
+
+  run pyenv-virtualenv --upgrade "3.12.11" "venv"
+
+  assert_success
+  assert_output <<OUT
+PYENV_VERSION=3.12.11 python -m venv --upgrade ${PYENV_ROOT}/versions/3.12.11/envs/venv
+rehashed
+OUT
+
+  unstub_pyenv
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-exec
+}
+
+@test "upgrade with virtualenv migrates packages in Python 3.10+" {
+  export PYENV_VERSION="3.12.11"
+  stub_pyenv "${PYENV_VERSION}"
+  create_executable "${PYENV_VERSION}/envs/venv" "python"
+  ln -s "${PYENV_ROOT}/versions/${PYENV_VERSION}/envs/venv" "${PYENV_ROOT}/versions/venv"
+  stub pyenv-virtualenv-prefix " : false"
+  stub pyenv-exec "python -m venv --help : true"
+  stub pyenv-exec "pip freeze : echo six==1.17.0"
+  stub pyenv-exec "virtualenv * : echo PYENV_VERSION=\${PYENV_VERSION} \"\$@\""
+  stub pyenv-exec "python -s -m ensurepip : true"
+  stub pyenv-exec "pip install --requirement * : echo PYENV_VERSION=\${PYENV_VERSION} pip install \$(cat \"\$4\")"
+
+  run pyenv-virtualenv --upgrade "3.12.11" "venv"
+
+  assert_success
+  assert_output <<OUT
+PYENV_VERSION=3.12.11 virtualenv ${PYENV_ROOT}/versions/3.12.11/envs/venv
+PYENV_VERSION=3.12.11/envs/venv pip install six==1.17.0
+rehashed
+OUT
+
+  unstub_pyenv
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-exec
+}

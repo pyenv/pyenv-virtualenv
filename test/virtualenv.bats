@@ -22,7 +22,8 @@ unstub_pyenv() {
   teardown_version "${PYENV_VERSION}"
 }
 
-@test "create virtualenv from given version" {
+@test "create virtualenv from given version with spaces in PYENV_ROOT" {
+  export PYENV_ROOT="${TMP}/pyenv root"
   export PYENV_VERSION="2.7.11"
   stub_pyenv "${PYENV_VERSION}"
   stub pyenv-virtualenv-prefix " : false"
@@ -43,9 +44,24 @@ Installing pip from https://bootstrap.pypa.io/pip/2.7/get-pip.py...
 rehashed
 OUT
   assert_success
+  local env_bin="${PYENV_ROOT}/versions/2.7.11/envs/venv/bin"
   for x in pydoc python-config python2-config python2.7-config; do
-    assert [ -x "${PYENV_ROOT}/versions/2.7.11/envs/venv/bin/$x" ]
+    assert [ -x "$env_bin/$x" ]
   done
+
+  # An executable pydoc can still have a broken interpreter path.
+  cat > "$env_bin/python" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@"
+EOF
+  chmod +x "$env_bin/python"
+  run "$env_bin/pydoc" -k "two words"
+  assert_success
+  assert_output <<OUT
+$env_bin/pydoc
+-k
+two words
+OUT
 
   unstub_pyenv
   unstub pyenv-virtualenv-prefix

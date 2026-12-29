@@ -594,8 +594,12 @@ for hook in "${before_hooks[@]}"; do eval "$hook"; done
 
 # Plan cleanup on unsuccessful installation.
 cleanup() {
-  [[ -L "${COMPAT_VIRTUALENV_PATH}" ]] && rm "${COMPAT_VIRTUALENV_PATH}"
-  [ -z "${PREFIX_EXISTS}" ] && rm -rf "$VIRTUALENV_PATH"
+  # Keep a virtualenv that existed before, and its link
+  [ -z "${PREFIX_EXISTS}" ] || return 0
+  if [[ "${COMPAT_VIRTUALENV_PATH}" -ef "${VIRTUALENV_PATH}" ]]; then
+    rm -f "${COMPAT_VIRTUALENV_PATH}"
+  fi
+  rm -rf "$VIRTUALENV_PATH"
 }
 
 trap cleanup SIGINT ERR
@@ -632,7 +636,7 @@ fi
 )
 
 ## Create symlink in the `versions` directory for backward compatibility
-if [ -d "${VIRTUALENV_PATH}" ] && [ -n "${COMPAT_VIRTUALENV_PATH}" ]; then
+if [ "$STATUS" == "0" ] && [ -d "${VIRTUALENV_PATH}" ] && [ -n "${COMPAT_VIRTUALENV_PATH}" ]; then
   # Overwrite an existing link, can happen if running with -f
   ln -fsn "${VIRTUALENV_PATH}" "${COMPAT_VIRTUALENV_PATH}"
 fi

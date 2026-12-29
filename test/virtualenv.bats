@@ -164,6 +164,57 @@ OUT
   unstub curl
 }
 
+@test "keep an existing virtualenv and its link if recreating it with --force fails" {
+  export PYENV_VERSION="3.9.23"
+  setup_version "${PYENV_VERSION}"
+  create_executable "${PYENV_VERSION}/envs/venv" "python"
+  ln -s "${PYENV_ROOT}/versions/${PYENV_VERSION}/envs/venv" "${PYENV_ROOT}/versions/venv"
+  stub pyenv-prefix "echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-prefix "echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-hooks "virtualenv : echo"
+  stub pyenv-virtualenv-prefix " : false"
+  stub pyenv-exec "python -m venv --help : true"
+  stub pyenv-exec "python -m venv * : bash -c 'exit 2'"
+  stub pyenv-exec "python -s -m ensurepip : true"
+
+  run pyenv-virtualenv --force "3.9.23" "venv"
+
+  assert_failure
+  assert [ "$status" -eq 2 ]
+  assert [ -x "${PYENV_ROOT}/versions/3.9.23/envs/venv/bin/python" ]
+  assert [ "${PYENV_ROOT}/versions/venv" -ef "${PYENV_ROOT}/versions/3.9.23/envs/venv" ]
+
+  unstub pyenv-prefix
+  unstub pyenv-hooks
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-exec
+}
+
+@test "keep the link to a virtualenv of another version if replacing it with --force fails" {
+  export PYENV_VERSION="3.9.23"
+  setup_version "${PYENV_VERSION}"
+  create_executable "3.8.20/envs/venv" "python"
+  ln -s "${PYENV_ROOT}/versions/3.8.20/envs/venv" "${PYENV_ROOT}/versions/venv"
+  stub pyenv-prefix "echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-prefix "echo '${PYENV_ROOT}/versions/${PYENV_VERSION}'"
+  stub pyenv-hooks "virtualenv : echo"
+  stub pyenv-virtualenv-prefix " : false"
+  stub pyenv-exec "python -m venv --help : true"
+  stub pyenv-exec "python -m venv * : mkdir -p \"\${@: -1}/bin\"; bash -c 'exit 2'"
+  stub pyenv-exec "python -s -m ensurepip : true"
+
+  run pyenv-virtualenv --force "3.9.23" "venv"
+
+  assert_failure
+  assert [ ! -e "${PYENV_ROOT}/versions/3.9.23/envs/venv" ]
+  assert [ "${PYENV_ROOT}/versions/venv" -ef "${PYENV_ROOT}/versions/3.8.20/envs/venv" ]
+
+  unstub pyenv-prefix
+  unstub pyenv-hooks
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-exec
+}
+
 @test "no whitespace allowed in virtualenv name" {
   run pyenv-virtualenv "2.7.11" "foo bar"
 

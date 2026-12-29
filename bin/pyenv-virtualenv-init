@@ -114,7 +114,7 @@ EOS
 bash )
   # The code is taken from pyenv-init, see comments there
   cat <<EOS
-PATH="\$(bash --norc -ec 'IFS=:; paths=(\$PATH);
+PATH="\$(bash --norc -efc 'IFS=:; paths=(\$PATH);
 for i in \${!paths[@]}; do
 if [[ \${paths[i]} == "''${PYENV_VIRTUALENV_ROOT:-${PYENV_VIRTUALENV_INSTALL_PREFIX}}/shims''" ]]; then unset '\''paths[i]'\'';
 fi; done;

@@ -353,7 +353,13 @@ fi
 export PYENV_VERSION="${VERSION_NAME}"
 
 not_installed_message() {
-    local is_available=$(python-build --definitions | grep -F -x "$1")
+    local is_available
+    if command -v pyenv-latest >/dev/null; then
+        # `pyenv install' accepts version prefixes, too
+        is_available="$(pyenv-latest --known "$1" 2>/dev/null || true)"
+    else
+        is_available="$(python-build --definitions | grep -F -x "$1" || true)"
+    fi
     echo "pyenv-virtualenv: \`${1}' is not installed in pyenv." 1>&2
     if [[ $is_available ]]; then
         echo "Run \`pyenv install ${1}' to install it." 1>&2

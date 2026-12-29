@@ -80,6 +80,40 @@ OUT
   unstub curl
 }
 
+@test "suggest installing a version if a given prefix is not installed" {
+  stub pyenv-latest "-f 3.13 : echo 3.13"
+  stub pyenv-prefix " : false"
+  stub pyenv-latest "--known 3.13 : echo 3.13.18"
+
+  run pyenv-virtualenv "3.13" "venv"
+
+  assert_failure
+  assert_output <<OUT
+pyenv-virtualenv: \`3.13' is not installed in pyenv.
+Run \`pyenv install 3.13' to install it.
+OUT
+
+  unstub pyenv-latest
+  unstub pyenv-prefix
+}
+
+@test "do not suggest installing an unknown version" {
+  stub pyenv-latest "-f foo : echo foo"
+  stub pyenv-prefix " : false"
+  stub pyenv-latest "--known foo : false"
+
+  run pyenv-virtualenv "foo" "venv"
+
+  assert_failure
+  assert_output <<OUT
+pyenv-virtualenv: \`foo' is not installed in pyenv.
+It does not look like a valid Python version. See \`pyenv install --list' for available versions.
+OUT
+
+  unstub pyenv-latest
+  unstub pyenv-prefix
+}
+
 @test "create virtualenv from current version" {
   export PYENV_VERSION="2.7.11"
   stub_pyenv "${PYENV_VERSION}"

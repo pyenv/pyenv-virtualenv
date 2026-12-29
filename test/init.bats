@@ -46,7 +46,7 @@ load test_helper
   run pyenv-virtualenv-init - bash
   assert_success
   assert_output <<EOS
-PATH="\$(bash --norc -ec 'IFS=:; paths=(\$PATH);
+PATH="\$(bash --norc -efc 'IFS=:; paths=(\$PATH);
 for i in \${!paths[@]}; do
 if [[ \${paths[i]} == "''${TMP}/pyenv/plugins/pyenv-virtualenv/shims''" ]]; then unset '\''paths[i]'\'';
 fi; done;
@@ -102,6 +102,20 @@ if ! [[ "\${PROMPT_COMMAND-}" =~ _pyenv_virtualenv_hook ]]; then
   PROMPT_COMMAND="_pyenv_virtualenv_hook\${PROMPT_COMMAND:+;\${PROMPT_COMMAND}}"
 fi
 EOS
+}
+
+@test "Bash keeps a literal shims path when virtualenv-init runs twice" {
+  export PYENV_VIRTUALENV_ROOT="$TMP/plugin[1]"
+  mkdir -p "$PYENV_VIRTUALENV_ROOT/shims" "$TMP/plugin1/shims"
+
+  run bash --norc -ec '
+    eval "$1"
+    eval "$1"
+    echo "$PATH"
+  ' bash "$(pyenv-virtualenv-init - bash)"
+
+  assert_success
+  assert_output "$PYENV_VIRTUALENV_ROOT/shims:$PATH"
 }
 
 @test "outputs fish-specific syntax" {

@@ -95,6 +95,20 @@ OUT
   unstub pyenv-version-name
 }
 
+@test "look up literal current versions even if a filename matches" {
+  cd "$BATS_TEST_TMPDIR"
+  touch env1
+  stub pyenv-version-name "echo 'env[1]:other'"
+  create_m_venv 'env[1]' '3.12.3'
+  create_m_venv 'env1' '3.11.9'
+  create_m_venv 'other' '3.10.0'
+
+  run pyenv-virtualenv-prefix
+
+  assert_success "${PYENV_ROOT}/versions/3.12.3:${PYENV_ROOT}/versions/3.10.0"
+  unstub pyenv-version-name
+}
+
 @test "display prefixes of virtualenv created by virtualenv" {
   stub pyenv-version-name "echo foo:bar"
   create_virtualenv "foo" "2.7.11"

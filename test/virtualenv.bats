@@ -80,6 +80,25 @@ OUT
   unstub curl
 }
 
+@test "use the literal current base version even if a filename matches" {
+  cd "$BATS_TEST_TMPDIR"
+  touch py1
+  stub pyenv-version-name "echo 'py[1]:system'"
+  stub pyenv-prefix " : false"
+  stub python-build "--definitions : echo 'py[1]'"
+
+  run pyenv-virtualenv new
+
+  assert_failure
+  assert_output <<OUT
+pyenv-virtualenv: \`py[1]' is not installed in pyenv.
+Run \`pyenv install py[1]' to install it.
+OUT
+  unstub pyenv-version-name
+  unstub pyenv-prefix
+  unstub python-build
+}
+
 @test "create virtualenv from current version" {
   export PYENV_VERSION="2.7.11"
   stub_pyenv "${PYENV_VERSION}"

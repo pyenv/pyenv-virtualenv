@@ -314,11 +314,8 @@ if [[ "${#ARGUMENTS[@]}" == 0 ]]; then
   exit 1
 elif [[ "${#ARGUMENTS[@]}" == 1 ]]; then
   # If only one argument given, use current version as source version
-  OLDIFS="${IFS}"
-  IFS=:
-  VERSION_NAMES=($(pyenv-version-name))
-  IFS="${OLDIFS}"
-  VERSION_NAME="${VERSION_NAMES}"
+  VERSION_NAME="$(pyenv-version-name)"
+  VERSION_NAME="${VERSION_NAME%%:*}"
   VIRTUALENV_NAME="${ARGUMENTS[0]}"
 else
   # Otherwise, use former as source version, and latter as virtualenv version

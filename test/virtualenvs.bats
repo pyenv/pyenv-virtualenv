@@ -59,6 +59,20 @@ OUT
   unstub pyenv-version-origin
 }
 
+@test "mark the literal current version even if a filename matches" {
+  cd "$BATS_TEST_TMPDIR"
+  touch env1
+  stub pyenv-version-name "echo 'env[1]'"
+  stub pyenv-version-origin "echo PYENV_VERSION"
+  create_m_system_venv "3.12.3" "env[1]"
+
+  run pyenv-virtualenvs
+
+  assert_success "* env[1] (created from /usr) (set by PYENV_VERSION)"
+  unstub pyenv-version-name
+  unstub pyenv-version-origin
+}
+
 @test "list virtual environments" {
   stub pyenv-version-name ": echo system"
   stub pyenv-virtualenv-prefix "2.7.6/envs/venv27 : echo \"${PYENV_ROOT}/versions/2.7.6\""

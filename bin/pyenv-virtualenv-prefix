@@ -34,7 +34,9 @@ if [ -n "$1" ]; then
   PYENV_VERSION="${versions[*]}"
   export PYENV_VERSION
 else
+  set -f
   versions=($(pyenv-version-name))
+  set +f
 fi
 IFS="$OLDIFS"
 

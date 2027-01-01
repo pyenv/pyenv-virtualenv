@@ -45,6 +45,28 @@ EOS
   unstub pyenv-sh-deactivate
 }
 
+@test "activate a literal current version even if a filename matches" {
+  cd "$BATS_TEST_TMPDIR"
+  touch env1
+  stub pyenv-version-name "echo 'env[1]'"
+  stub pyenv-virtualenv-prefix "* : true"
+  stub pyenv-prefix "* : echo \"${PYENV_ROOT}/versions/\$1\""
+  stub pyenv-sh-deactivate "--force --quiet : true"
+
+  PYENV_SHELL=bash PYENV_VIRTUALENV_INIT=1 PYENV_VIRTUALENV_DISABLE_PROMPT=1 run pyenv-sh-activate
+
+  assert_success
+  assert_output <<OUT
+export PYENV_VIRTUAL_ENV="${PYENV_ROOT}/versions/env[1]";
+export VIRTUAL_ENV="${PYENV_ROOT}/versions/env[1]";
+OUT
+
+  unstub pyenv-version-name
+  unstub pyenv-virtualenv-prefix
+  unstub pyenv-prefix
+  unstub pyenv-sh-deactivate
+}
+
 @test "activate virtualenv from current version with custom prompt" {
   export PYENV_VIRTUALENV_INIT=1
 

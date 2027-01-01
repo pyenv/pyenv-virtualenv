@@ -51,11 +51,8 @@ if [ "$#" -eq 1 ]; then
   DEFINITION="$1"
 else
   # If no virtualenv is given, use the current version
-  OLDIFS="$IFS"
-  IFS=:
-  VERSION_NAMES=($(pyenv-version-name))
-  IFS="$OLDIFS"
-  DEFINITION="${VERSION_NAMES}"
+  DEFINITION="$(pyenv-version-name)"
+  DEFINITION="${DEFINITION%%:*}"
 fi
 
 case "$DEFINITION" in

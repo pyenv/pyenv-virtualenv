@@ -71,7 +71,10 @@ done
 
 get_current_versions() {
   local IFS=:
+  # Split on colons without expanding version names against the current directory.
+  set -f
   current_versions=($(pyenv-version-name 2>/dev/null))
+  set +f
 }
 
 no_shell=

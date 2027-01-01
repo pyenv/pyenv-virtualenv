@@ -91,6 +91,17 @@ OUT
   unstub pyenv-virtualenv
 }
 
+@test "reset uses the literal first current version even if a filename matches" {
+  cd "$BATS_TEST_TMPDIR"
+  touch env1
+  stub pyenv-version-name "echo 'env[1]:3.11.9'"
+
+  run pyenv-virtualenv-reset
+
+  assert_failure "pyenv-virtualenv: virtualenv \`env[1]' not installed"
+  unstub pyenv-version-name
+}
+
 @test "reset first of multiple current versions" {
   mkdir -p "${PYENV_ROOT}/versions/3.12.3/envs/venv312"
   ln -fs "${PYENV_ROOT}/versions/3.12.3/envs/venv312" "${PYENV_ROOT}/versions/venv312"

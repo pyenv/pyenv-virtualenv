@@ -43,9 +43,11 @@ if [[ -z $bare ]]; then
   OLDIFS="$IFS"
   IFS=:
   if [[ ${BASH_VERSINFO[0]} -gt 3 ]]; then
+    set -f
     for i in $(pyenv-version-name || true); do
       current_versions["$i"]="1"
     done
+    set +f
   else
     read -r -a current_versions <<< "$(pyenv-version-name || true)"
   fi
